@@ -24,3 +24,1062 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  overflow: hidden;
+  background: #0a0a1a;
+  font-family: 'Inter', sans-serif;
+  color: #fff;
+  width: 100vw;
+  height: 100vh;
+}
+
+#canvas-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  touch-action: none;
+}
+
+#map-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  background: #1a1a2e;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Vector-crisp plot number labels (CSS2D - infinite zoom resolution) */
+.plot-number-label {
+  font-family: 'Inter', Arial, sans-serif;
+  font-weight: 900;
+  color: #1a1a1a;
+  pointer-events: none;
+  user-select: none;
+  text-align: center;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* ─── Branding ─── */
+#branding {
+  position: fixed;
+  top: 20px;
+  left: 24px;
+  z-index: 100;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: rgba(10, 10, 18, 0.65);
+  backdrop-filter: blur(16px);
+  padding: 10px 20px 10px 12px;
+  border-radius: 100px;
+  border: 1px solid rgba(255, 215, 0, 0.15);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), inset 0 0 10px rgba(255, 215, 0, 0.05);
+}
+
+#brand-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#brand-logo img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 4px 12px rgba(212, 175, 55, 0.2);
+  border: 2px solid rgba(212, 175, 55, 0.8);
+}
+
+#brand-name {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand-main {
+  font-family: 'Cinzel', serif;
+  font-weight: 700;
+  font-size: 16px;
+  background: linear-gradient(135deg, #FFDF73, #D4AF37, #C59B27);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 1px;
+}
+
+.brand-sub {
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: 9px;
+  color: rgba(255, 255, 255, 0.75);
+  letter-spacing: 3.5px;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+/* ─── Compass ─── */
+#compass {
+  position: fixed;
+  top: 110px;
+  left: 36px;
+  /* Mathestically centered beneath the branding logo */
+  z-index: 100;
+  opacity: 1;
+  /* Full opacity by default so it's always legible */
+  pointer-events: auto;
+  cursor: pointer;
+
+  /* Glassmorphic Dark Backing to prevent background plot bleed */
+  background: rgba(10, 10, 18, 0.65);
+  backdrop-filter: blur(16px);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 215, 0, 0.15);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5), inset 0 0 10px rgba(255, 215, 0, 0.05);
+
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+#compass:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7), inset 0 0 15px rgba(255, 215, 0, 0.1);
+}
+
+#compass svg {
+  transform-origin: center center;
+  transition: transform 0.05s linear;
+}
+
+#plot-popup {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  border-radius: 12px;
+  padding: 16px;
+  color: white;
+  z-index: 1000;
+  text-align: center;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  transition: opacity 0.3s ease;
+}
+
+#popup-close {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  font-size: 22px;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.5);
+  transition: color 0.2s;
+}
+
+#popup-close:hover {
+  color: #fff;
+}
+
+#popup-plot-number {
+  font-size: 48px;
+  font-weight: 700;
+  color: #4facfe;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+#popup-dimensions {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 4px;
+}
+
+#popup-area-sqm {
+  font-size: 18px;
+  font-weight: 600;
+  color: #fff;
+}
+
+#popup-area-sqft {
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.6);
+  margin-bottom: 8px;
+}
+
+#popup-badge {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 14px;
+  background: linear-gradient(135deg, #f7971e, #ffd200);
+  color: #1a1a2e;
+  font-weight: 700;
+  font-size: 12px;
+  border-radius: 20px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+/* ─── Interactive UI Panel (Bottom Right) ─── */
+#ui-interactive {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.ui-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+}
+
+.ui-row.justify-end {
+  justify-content: flex-end;
+}
+
+.ui-row.space-between {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* Legends - Desktop Only (Floating) */
+@media (min-width: 769px) {
+  #legend-panel {
+    position: absolute;
+    bottom: 0;
+    right: 100%;
+    margin-right: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+.legend-group {
+  background: rgba(30, 30, 30, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 12px 16px;
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: opacity 0.3s;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Toggles */
+.toggle-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(35, 35, 35, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 24px;
+  padding: 6px 6px 6px 14px;
+  backdrop-filter: blur(12px);
+}
+
+.toggle-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.switch {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  display: inline-block;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 22px;
+  transition: 0.3s;
+}
+
+.slider::before {
+  content: "";
+  position: absolute;
+  height: 16px;
+  width: 16px;
+  left: 3px;
+  bottom: 3px;
+  background: #fff;
+  border-radius: 50%;
+  transition: 0.3s;
+}
+
+input:checked+.slider {
+  background: #4facfe;
+}
+
+input:checked+.slider::before {
+  transform: translateX(18px);
+}
+
+/* View Controls */
+#view-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.icon-btn,
+.view-btn {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  /* circular like the screenshots */
+  background: rgba(45, 45, 45, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(12px);
+  transition: background 0.2s;
+}
+
+.view-btn {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+/* Search */
+#search-container {
+  position: relative;
+  width: 100%;
+}
+
+.search-icon {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: rgba(255, 255, 255, 0.4);
+  pointer-events: none;
+}
+
+#search-input {
+  width: 100%;
+  padding: 12px 16px 12px 42px;
+  background: rgba(45, 45, 45, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 24px;
+  /* pill shape */
+  color: #fff;
+  font-size: 14px;
+  font-family: 'Inter', sans-serif;
+  outline: none;
+  backdrop-filter: blur(12px);
+  transition: border-color 0.2s;
+}
+
+#search-input::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+#search-input:focus {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+/* ─── Action Buttons ─── */
+#action-buttons {
+  justify-content: flex-end;
+}
+
+.action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px;
+  min-height: 44px;
+  background: rgba(45, 45, 45, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 24px;
+  /* pill shape */
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: 'Inter', sans-serif;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  transition: all 0.2s;
+}
+
+/* ─── Modals ─── */
+.modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+}
+
+.modal-content {
+  position: relative;
+  background: rgba(20, 20, 40, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  padding: 32px;
+  max-width: 520px;
+  width: 90%;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.modal-close {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 28px;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.modal-close:hover {
+  color: #fff;
+}
+
+/* Info Modal */
+#info-logo {
+  text-align: center;
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.info-logo-img {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 2px solid rgba(212, 175, 55, 0.7);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  margin-bottom: 12px;
+}
+
+.info-brand-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.info-brand-main {
+  font-family: 'Cinzel', serif;
+  font-weight: 700;
+  font-size: 22px;
+  color: #D4AF37;
+  letter-spacing: 1px;
+}
+
+.info-brand-sub {
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.7);
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  margin-top: 4px;
+}
+
+.info-description {
+  font-size: 14px;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.75);
+  margin-bottom: 20px;
+}
+
+.info-details {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.info-row {
+  font-size: 14px;
+  padding: 6px 0;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.info-row strong {
+  color: #4facfe;
+}
+
+/* Gallery */
+.gallery-content h2 {
+  font-family: 'Cinzel', serif;
+  font-size: 22px;
+  margin-bottom: 16px;
+  background: linear-gradient(135deg, #f7971e, #ffd200);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.gallery-placeholder {
+  text-align: center;
+  padding: 60px 20px;
+  color: rgba(255, 255, 255, 0.3);
+  font-size: 14px;
+  border: 2px dashed rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+}
+
+#gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+#gallery-grid img {
+  width: 100%;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+#gallery-grid img:hover {
+  transform: scale(1.03);
+}
+
+/* ─── CSS2D Label Styles ─── */
+.plot-label {
+  color: #1a1a1a;
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+  text-shadow: 0 1px 0px rgba(255, 255, 255, 0.7);
+  user-select: none;
+}
+
+.road-label {
+  color: rgba(255, 255, 255, 0.45);
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  pointer-events: none;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  user-select: none;
+  white-space: nowrap;
+}
+
+/* ─── Responsive ─── */
+@media (max-width: 768px) {
+
+  /* Branding: smaller, tighter on mobile */
+  #branding {
+    top: 10px;
+    left: 10px;
+    padding: 7px 12px 7px 9px;
+    gap: 10px;
+  }
+
+  #brand-logo img {
+    width: 32px;
+    height: 32px;
+  }
+
+  .brand-main {
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+
+  .brand-sub {
+    font-size: 7px;
+    letter-spacing: 2px;
+  }
+
+  /* Compass: give it space below branding */
+  #compass {
+    top: 70px;
+    left: 12px;
+  }
+
+  /* Bottom control panel: full-width docked bottom sheet */
+  #ui-interactive {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    padding: 12px 16px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    background: rgba(15, 15, 15, 0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 18px 18px 0 0;
+    align-items: stretch;
+    gap: 10px;
+    z-index: 100;
+  }
+
+  /* Toggle row: toggles on left, view buttons on right */
+  .ui-row.space-between {
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  /* Icon buttons: 44px minimum touch targets (WCAG) */
+  .icon-btn,
+  .view-btn {
+    width: 44px;
+    height: 44px;
+    font-size: 14px;
+  }
+
+  /* Action buttons: equal width, full-bleed feel */
+  .action-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 11px 6px;
+    font-size: 12px;
+    gap: 5px;
+  }
+
+  .action-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* Search bar: full width, easy thumb access */
+  #search-container {
+    width: 100%;
+  }
+
+  #search-input {
+    font-size: 14px;
+    padding: 10px 14px;
+    height: 42px;
+  }
+
+  /* Toggle labels: smaller */
+  .toggle-label {
+    font-size: 12px;
+    gap: 6px;
+  }
+
+  /* Plot popup: anchored to center-bottom */
+  #plot-popup {
+    padding: 18px 20px;
+    min-width: 160px;
+    max-width: 280px;
+    bottom: 160px;
+    /* above the control bar */
+  }
+
+  #popup-plot-number {
+    font-size: 32px;
+  }
+
+  #popup-plot-status {
+    font-size: 11px;
+  }
+
+  /* Modal: full-bleed mobile sheet */
+  .modal-content {
+    padding: 20px;
+    width: 100%;
+    max-width: 100%;
+    max-height: 90vh;
+    border-radius: 20px 20px 0 0;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Legend: Positioned neatly above the toggle switches (Definitive Flow) */
+  #legend-panel {
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    margin: 0 0 10px 0;
+    max-width: 100%;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+    z-index: 101;
+  }
+
+  #legend-panel:not(.hidden) {
+    display: flex !important;
+  }
+
+  .legend-group {
+    flex-direction: row;
+    padding: 6px 14px;
+    gap: 14px;
+    background: rgba(45, 45, 45, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 24px;
+    backdrop-filter: blur(8px);
+    width: auto;
+    align-items: center;
+  }
+
+  .legend-item {
+    font-size: 11px;
+    gap: 6px;
+    font-weight: 600;
+  }
+
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+  }
+}
+
+/* Restrict hover effects to fix "stuck hover" on mobile */
+@media (hover: hover) {
+  #btn-share:hover {
+    background: rgba(70, 70, 70, 0.95);
+  }
+
+  .icon-btn:hover {
+    background: rgba(70, 70, 70, 0.95);
+  }
+
+  .view-btn:hover {
+    background: rgba(80, 80, 80, 0.95);
+  }
+
+  .action-btn:hover {
+    background: rgba(70, 70, 70, 0.95);
+  }
+}
+
+
+/* ─── Premium Preloader ─── */
+#preloader {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: #0a0a0a;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.8s;
+}
+
+#preloader.fade-out {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.loader-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  max-width: 300px;
+  width: 90%;
+}
+
+.loader-logo {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  border: 2px solid #D4AF37;
+  padding: 4px;
+  animation: pulse-gold 2s infinite ease-in-out;
+}
+
+@keyframes pulse-gold {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(212, 175, 55, 0.4);
+  }
+
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 20px rgba(212, 175, 55, 0);
+  }
+
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(212, 175, 55, 0);
+  }
+}
+
+.loader-text {
+  text-align: center;
+}
+
+.loader-brand-main {
+  font-family: 'Cinzel', serif;
+  font-size: 24px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #FFDF73, #D4AF37);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  display: block;
+}
+
+.loader-brand-sub {
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  letter-spacing: 4px;
+  color: rgba(255, 255, 255, 0.6);
+  text-transform: uppercase;
+  margin-top: 4px;
+}
+
+.loader-bar-container {
+  width: 100%;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.loader-bar {
+  width: 0%;
+  height: 120%;
+  /* slight overflow for glow */
+  background: linear-gradient(90deg, #D4AF37, #FFDF73);
+  animation: bar-load 2.5s infinite ease-in-out;
+  box-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
+}
+
+@keyframes bar-load {
+  0% {
+    width: 0%;
+  }
+
+  50% {
+    width: 70%;
+  }
+
+  100% {
+    width: 100%;
+  }
+}
+
+.loader-status {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+  font-style: italic;
+  font-family: 'Inter', sans-serif;
+  margin-top: 4px;
+}
+
+/* Clean map plot numbering */
+.leaflet-plot-label {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #1a1a1a;
+  font-family: 'Inter', sans-serif;
+  font-weight: 800;
+  font-size: 10px;
+  text-shadow: 0px 0px 3px rgba(255, 255, 255, 0.9), 0px 0px 6px rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+}
+.leaflet-tooltip-left.leaflet-plot-label::before,
+.leaflet-tooltip-right.leaflet-plot-label::before,
+.leaflet-tooltip-top.leaflet-plot-label::before,
+.leaflet-tooltip-bottom.leaflet-plot-label::before {
+  display: none !important;
+}
+
+/* ════════════════════════════════════════════════════════
+   FULLSCREEN LIGHTBOX
+   ════════════════════════════════════════════════════════ */
+.lightbox {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 10000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.lightbox:not(.hidden) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.lightbox-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(8, 8, 8, 0.96); /* Deep immersive dark */
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+#lightbox-img {
+  position: relative;
+  z-index: 10001;
+  max-width: 90vw;
+  max-height: 90vh;
+  object-fit: contain;
+  border-radius: 6px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+  user-select: none;
+  transform: scale(0.98) translateZ(0); /* Hardware acceleration */
+  opacity: 0;
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease;
+  will-change: transform, opacity;
+}
+
+#lightbox-img.loaded {
+  transform: scale(1) translateZ(0);
+  opacity: 1;
+}
+
+.lightbox-close {
+  position: absolute;
+  top: 24px;
+  right: 32px;
+  z-index: 10002;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.4);
+  cursor: pointer;
+  padding: 12px;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.lightbox-close:hover {
+  color: rgba(255, 255, 255, 1);
+  transform: scale(1.1);
+}
+
+.lightbox-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10002;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  padding: 30px 20px;
+  transition: color 0.3s ease;
+}
+
+.lightbox-nav:hover {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.lightbox-prev {
+  left: 10px;
+}
+
+.lightbox-next {
+  right: 10px;
+}
+
+/* Make image in the gallery grid clickable */
+#gallery-grid img {
+  cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+#gallery-grid img:hover {
+  opacity: 0.9;
+  transform: scale(1.02);
+}

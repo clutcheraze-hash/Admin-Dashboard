@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Cad Blueprint Mapper</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: #1B1E23;
+      color: white;
+      font-family: sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #ui {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      background: rgba(0, 0, 0, 0.85);
+      padding: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 100;
+      box-sizing: border-box;
+      border-bottom: 2px solid #c2a476;
+    }
+
+    #status {
+      font-size: 20px;
+      font-weight: bold;
+      color: #4facfe;
+    }
+
+    #hint {
+      font-size: 13px;
+      color: #ccc;
+      margin-left: 20px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      background: #2ecc71;
+      color: white;
+      border: none;
+      padding: 8px 15px;
+      font-size: 14px;
+      cursor: pointer;
+      border-radius: 4px;
+      font-weight: bold;
+      transition: background 0.2s;
+    }
+
+    .btn:hover {
+      background: #27ae60;
+    }
+
+    .btn.back {
+      background: #e74c3c;
+    }
+
+    .btn.back:hover {
+      background: #c0392b;
+    }
+
+    .btn.secondary {
+      background: #3498db;
+    }
+
+    .btn.secondary:hover {
+      background: #2980b9;
+    }
+
+    .btn.config {
+      background: #f39c12;
+    }
+
+    .btn.config:hover {
+      background: #e67e22;
+    }
+
+    select {
+      background: #333;
+      color: white;
+      border: 1px solid #555;
+      padding: 8px;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+
+    #map-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      cursor: crosshair;
+      background: #111;
+    }
+
+    /* Native SVG loading for zero lag */
+    #map-image {
+      position: absolute;
+      top: 0;
+      left: 0;
+      opacity: 0.9;
+      transform-origin: 0 0;
+      will-change: transform;
+      backface-visibility: hidden;
+    }
+
+    #canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    #overlay-screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.95);
+      z-index: 200;
+      display: none;
+      flex-direction: column;
+      padding: 40px;
+      box-sizing: border-box;
+    }
+
+    #overlay-screen textarea {
+      flex-grow: 1;
+      background: #111;
+      color: #4facfe;
+      border: none;
+      font-family: monospace;
+      font-size: 14px;
+      padding: 20px;
+      border: 1px solid #333;
+      border-radius: 8px;
+    }
+
+    .zoom-info {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      z-index: 50;
+      pointer-events: none;
+    }
+
+    #startup-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: #111;
+      z-index: 150;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 20px;
+    }
+
+    #startup-overlay h1 {
+      color: #c2a476;
+    }
+
+    .file-input-wrapper {
+      position: relative;
+      overflow: hidden;
+      display: inline-block;
+    }
+
+    .file-input-wrapper input[type=file] {
+      font-size: 100px;
+      position: absolute;
+      left: 0;
+      top: 0;
+      opacity: 0;
+      cursor: pointer;
+      height: 100%;
+    }
+
+    .big-btn {
+      background: #4facfe;
+      color: white;
+      padding: 20px 40px;
+      font-size: 20px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Startup Screen Removed - We load blueprint.svg natively now -->
+
+  <div id="ui" style="display: flex;">
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <span id="status">Loading...</span>
+      <select id="target-select"></select>
+      <span id="hint">Click 4 corners clockwise!</span>
+    </div>
+    <div class="controls">
+      <button class="btn config" id="btn-setup">Setup Targets</button>
+      <button class="btn config" id="btn-custom" style="background:#8e44ad;">+ Custom Target</button>
+      <button class="btn back" id="btn-undo">Undo Point</button>
+      <button class="btn back" id="btn-clear">Clear Target</button>
+      <button class="btn secondary" id="btn-skip">Next Plot</button>
+      <button class="btn" id="btn-done" style="display:none;">Finish Polygon</button>
+      <button class="btn" id="btn-export">Export Data</button>
+      <button class="btn config" id="btn-import" style="background:#e67e22;">Import JSON</button>
+    </div>
+  </div>
+
+  <div id="map-container" style="display: block;">
+    <img id="map-image" src="blueprint.svg" alt="Layout">
+    <canvas id="canvas"></canvas>
+    <div class="zoom-info" id="zoom-info">Scroll to zoom • Shift+Drag to pan</div>
+  </div>
+
+  <div id="overlay-screen">
+    <h2 style="color: #c2a476;">Mapping Complete!</h2>
+    <p>Copy the JSON below and save it to hand off to the AntiGravity Agent.</p>
+    <textarea id="output-json" readonly></textarea>
+    <br>
+    <button class="btn" onclick="document.getElementById('overlay-screen').style.display='none'">Close</button>
+  </div>
+
+  <script>
+    // Config
+    let targets = [];
+    for (let i = 1; i <= 318; i++) {
+      targets.push(String(i).padStart(2, '0'));
+    }
+    targets.push("Common Area", "Road");
+
+    let currentIndex = 0;
+    const defaultData = {
+  "01": [
+    {
+      "nx": 0.31559,
+      "ny": 0.31959
+    },
+    {
+      "nx": 0.32578,
+      "ny": 0.31963
+    },
+    {
+      "nx": 0.32584,
+      "ny": 0.33457
+    },
+    {
+      "nx": 0.31562,
+      "ny": 0.33461
+    }
+  ],
+  "02": [
+    {
+      "nx": 0.31562,
+      "ny": 0.33461
+    },
+    {
+      "nx": 0.32584,
+      "ny": 0.33457
+    },
+    {
+      "nx": 0.32586,
+      "ny": 0.34478
+    },
+    {
+      "nx": 0.31572,
+      "ny": 0.34475
+    }
+  ],
+  "03": [
+    {
+      "nx": 0.31572,
+      "ny": 0.34475
+    },
+    {
+      "nx": 0.32586,
+      "ny": 0.34478
+    },
+    {
+      "nx": 0.32585,
+      "ny": 0.35486
+    },
+    {
+      "nx": 0.31573,
+      "ny": 0.35483
+    }
+  ],
+  "04": [
+    {
+      "nx": 0.31573,
+      "ny": 0.35483
+    },
+    {
+      "nx": 0.32585,
+      "ny": 0.35486
+    },
+    {
+      "nx": 0.32586,
+      "ny": 0.36499
+    },
+    {
+      "nx": 0.31575,
+      "ny": 0.36493
+    }
+  ],
+  "05": [
+    {
+      "nx": 0.31575,
+      "ny": 0.36493
+    },
+    {
+      "nx": 0.32586,
+      "ny": 0.36499
+    },
+    {
+      "nx": 0.32583,
+      "ny": 0.37511
+    },
+    {
+      "nx": 0.31569,
+      "ny": 0.37514
+    }
+  ],
+  "06": [
+    {
+      "nx": 0.31569,
+      "ny": 0.37514
+    },
+    {
+      "nx": 0.32583,
+      "ny": 0.37511
+    },
+    {
+      "nx": 0.32576,
+      "ny": 0.38527
+    },
+    {
+      "nx": 0.31575,
+      "ny": 0.38525
+    }
+  ],
+  "07": [
+    {
+      "nx": 0.31575,
+      "ny": 0.38525
+    },
+    {
+      "nx": 0.32576,
+      "ny": 0.38527
+    },
+    {
+      "nx": 0.3258,
+      "ny": 0.39545
+    },
+    {
+      "nx": 0.3157,
+      "ny": 0.39541
+    }
+  ],
+  "08": [
+    {
+      "nx": 0.3157,
+      "ny": 0.39541
+    },
+    {
+      "nx": 0.3258,
+      "ny": 0.39545
+    },
+    {
+      "nx": 0.32578,
+      "ny": 0.40554
+    },
+    {
+      "nx": 0.31566,
+      "ny": 0.40557
+    }
+  ],
+  "09": [
+    {
+      "nx": 0.31566,
+      "ny": 0.40557
+    },
+    {
+      "nx": 0.32578,
+      "ny": 0.40554
+    },
+    {
+      "nx": 0.32582,
+      "ny": 0.41571
+    },
+    {
+      "nx": 0.31561,
+      "ny": 0.41581
+    }
+  ],
+  "010": [
+    {
+      "nx": 0.32582,
+      "ny": 0.41571
+    },
+    {
+      "nx": 0.31561,
+      "ny": 0.41581
+    },
+    {
+      "nx": 0.31561,
+      "ny": 0.42592
+    },
+    {
+      "nx": 0.3258,
+      "ny": 0.42585
+    }
+  ],
+  "011": [
+    {
+      "nx": 0.31561,
+      "ny": 0.42592
+    },
+    {
+      "nx": 0.3258,
+      "ny": 0.42585
+    },
+    {
+      "nx": 0.32582,
+      "ny": 0.43605
+    },
+    {
+      "nx": 0.31574,
+      "ny": 0.43599
+    }
+  ],
+  "012": [
+    {
+      "nx": 0.31574,
+      "ny": 0.43599
+    },
+    {
+      "nx": 0.32582,
+      "ny": 0.43605
+    },
+    {
+      "nx": 0.32582,
+      "ny": 0.44616
+    },
+    {
+      "nx": 0.31575,
+      "ny": 0.44615
+    }
+  ],
+  "013": [
+    {
+      "nx": 0.31575,
+      "ny": 0.44615
+    },
+    {
+      "nx": 0.32582,
+      "ny": 0.44616
+    },
+    {
+      "nx": 0.32585,
+      "ny": 0.45634
+    },
+    {
+      "nx": 0.31573,
+      "ny": 0.45623
+    }
+  ],
+  "014": [
+    {
+      "nx": 0.31573,
+      "ny": 0.45623
+    },
+    {
+      "nx": 0.32585,
+      "ny": 0.45634
+    },
+    {
+      "nx": 0.32584,
+      "ny": 0.46644
+    },
+    {
+      "nx": 0.31575,
+      "ny": 0.46641
+    }
+  ],
+  "015": [
+    {
+      "nx": 0.31575,
+      "ny": 0.46641
+    },
+    {
+      "nx": 0.32584,
+      "ny": 0.46644
+    },
+    {
+      "nx": 0.32586,
+      "ny": 0.47661
+    },
+    {
+      "nx": 0.31572,
+      "ny": 0.4765
+    }
+  ],
+  "016": [
+    {
+      "nx": 0.31572,
+      "ny": 0.4765
+    },
+    {
+      "nx": 0.32586,
+      "ny": 0.47661
+    },
+    {
+      "nx": 0.32582,
+      "ny": 0.48671
+    },
+    {
+      "nx": 0.31573,
+      "ny": 0.48664
+    }
+  ],
+  "017": [
+    {
+      "nx": 0.31573,
+      "ny": 0.48664
+    },
+    {
+      "nx": 0.32582,
+      "ny": 0.48671
+    },
+    {
+      "nx": 0.32582,
+      "ny": 0.49678
+    },
+    {
+      "nx": 0.31581,
+      "ny": 0.49675
+    }
+  ],
+  "018": [
+    {
+      "nx": 0.31581,
+      "ny": 0.49675
+    },
+    {
+      "nx": 0.32582,
+      "ny": 0.49678
+    },
+    {
+      "nx": 0.32584,
+      "ny": 0.50693
+    },
+    {
+      "nx": 0.31584,
+      "ny": 0.50682
+    }
+  ],
+  "019": [
+    {
+      "nx": 0.31584,
+      "ny": 0.50682
+    },
+    {
+      "nx": 0.32584,
+      "ny": 0.50693
+    },
+    {
+      "nx": 0.32586,
+      "ny": 0.52032
+    },
+    {
+      "nx": 0.31579,
+      "ny": 0.52019
+    }
+  ],
+  "020": [
+    {
+      "nx": 0.30555,
+      "ny": 0.50694
+    },
+    {
+      "nx": 0.31584,
+      "ny": 0.50682
+    },
+    {
+      "nx": 0.31579,
+      "ny": 0.52019
+    },
+    {
+      "nx": 0.30555,
+      "ny": 0.52026
+    }
+  ],
+  "021": [
+    {
+      "nx": 0.30565,
+      "ny": 0.4968
+    },
+    {
+      "nx": 0.31581,
+      "ny": 0.49675
+    },
+    {
+      "nx": 0.31584,
+      "ny": 0.50682
+    },
+    {
+      "nx": 0.30555,
+      "ny": 0.50694
+    }
+  ],
+  "022": [
+    {
+      "nx": 0.30553,
+      "ny": 0.48664
+    },
+    {
+      "nx": 0.31573,
+      "ny": 0.48664
+    },
+    {
+      "nx": 0.31581,
+      "ny": 0.49675
+    },
+    {
+      "nx": 0.30565,
+      "ny": 0.4968
+    }
+  ],
+  "023": [
+    {
+      "nx": 0.30562,
+      "ny": 0.47662
+    },
+    {
+      "nx": 0.31572,
+      "ny": 0.4765
+    },
+    {
+      "nx": 0.31573,
+      "ny": 0.48664
+    },
+    {
+      "nx": 0.30553,
+      "ny": 0.48664
+    }
+  ],
+  "024": [
+    {
+      "nx": 0.30567,
+      "ny": 0.46645
+    },
+    {
+      "nx": 0.31575,
+      "ny": 0.46641
+    },
+    {
+      "nx": 0.31572,
+      "ny": 0.4765
+    },
+    {
+      "nx": 0.30562,
+      "ny": 0.47662
+    }
+  ],
+  "025": [
+    {
+      "nx": 0.30558,
+      "ny": 0.45627
+    },
+    {
+      "nx": 0.31573,
+      "ny": 0.45623
+    },
+    {
+      "nx": 0.31575,
+      "ny": 0.46641
+    },
+    {
+      "nx": 0.30567,
+      "ny": 0.46645
+    }
+  ],
+  "026": [
+    {
+      "nx": 0.30561,
+      "ny": 0.4462
+    },
+    {
+      "nx": 0.31575,
+      "ny": 0.44615
+    },
+    {
+      "nx": 0.31573,
+      "ny": 0.45623
+    },
+    {
+      "nx": 0.30558,
+      "ny": 0.45627
+    }
+  ],
+  "027": [
+    {
+      "nx": 0.30557,
+      "ny": 0.436
+    },
+    {
+      "nx": 0.31574,
+      "ny": 0.43599
+    },
+    {
+      "nx": 0.31575,
+      "ny": 0.44615
+    },
+    {
+      "nx": 0.30561,
+      "ny": 0.4462
+    }
+  ],
+  "028": [
+    {
+      "nx": 0.30563,
+      "ny": 0.4259
+    },
+    {
+      "nx": 0.31561,
+      "ny": 0.42592
+    },
+    {
+      "nx": 0.31574,
+      "ny": 0.43599
+    },
+    {
+      "nx": 0.30557,
+      "ny": 0.436
+    }
+  ],
+  "029": [
+    {
+      "nx": 0.30558,
+      "ny": 0.4158
+    },
+    {
+      "nx": 0.31561,
+      "ny": 0.41581
+    },
+    {
+      "nx": 0.31561,
+      "ny": 0.42592
+    },
+    {
+      "nx": 0.30563,
+      "ny": 0.4259
+    }
+  ],
+  "030": [
+    {
+      "nx": 0.30551,
+      "ny": 0.40557
+    },
+    {
+      "nx": 0.31566,
+      "ny": 0.40557
+    },
+    {
+      "nx": 0.31561,
+      "ny": 0.41581
+    },
+    {
+      "nx": 0.30558,
+      "ny": 0.4158
+    }
+  ],
+  "031": [
+    {
+      "nx": 0.30555,
+      "ny": 0.39544
+    },
+    {
+      "nx": 0.3157,
+      "ny": 0.39541
+    },
+    {
+      "nx": 0.31566,
+      "ny": 0.40557
+    },
+    {
+      "nx": 0.30551,
+      "ny": 0.40557
+    }
+  ],
+  "032": [
+    {
+      "nx": 0.30555,
+      "ny": 0.38533
+    },
+    {
+      "nx": 0.31575,
+      "ny": 0.38525
+    },
+    {
+      "nx": 0.3157,
+      "ny": 0.39541
+    },
+    {
+      "nx": 0.30555,
+      "ny": 0.39544
+    }
+  ],
+  "033": [
+    {
+      "nx": 0.30558,
+      "ny": 0.37525
+    },
+    {
+      "nx": 0.31569,
+      "ny": 0.37514
+    },
+    {
+      "nx": 0.31575,
+      "ny": 0.38525
+    },
+    {
+      "nx": 0.30555,
+      "ny": 0.38533
+    }
+  ],
+  "034": [
+    {
+      "nx": 0.31575,
+      "ny": 0.36493
+    },
+    {
+      "nx": 0.30556,
+      "ny": 0.36502
+    },
+    {
+      "nx": 0.30558,
+      "ny": 0.37525
+    },
+    {
+      "nx": 0.31569,
+      "ny": 0.37514
+    }
+  ],
+  "035": [
+    {
+      "nx": 0.31573,
+      "ny": 0.35483
+    },
+    {
+      "nx": 0.30553,
+      "ny": 0.35474
+    },
+    {
+      "nx": 0.30556,
+      "ny": 0.36502
+    },
+    {
+      "nx": 0.31575,
+      "ny": 0.36493
+    }
+  ],
+  "036": [
+    {
+      "nx": 0.30558,
+      "ny": 0.34466
+    },
+    {
+      "nx": 0.31572,
+      "ny": 0.34475
+    },
+    {
+      "nx": 0.31573,
+      "ny": 0.35483
+    },
+    {
+      "nx": 0.30553,
+      "ny": 0.35474
+    }
+  ],
+  "037": [
+    {
+      "nx": 0.30556,
+      "ny": 0.3346
+    },
+    {
+      "nx": 0.31562,
+      "ny": 0.33461
+    },
+    {
+      "nx": 0.31572,
+      "ny": 0.34475
+    },
+    {
+      "nx": 0.30558,
+      "ny": 0.34466
+    }
+  ],
+  "038": [
+    {
+      "nx": 0.30539,
+      "ny": 0.31962
+    },
+    {
+      "nx": 0.31559,
+      "ny": 0.31959
+    },
+    {
+      "nx": 0.31562,
+      "ny": 0.33461
+    },
+    {
+      "nx": 0.30556,
+      "ny": 0.3346
+    }
+  ],
+  "039": [
+    {
+      "nx": 0.28775,
+      "ny": 0.3196
+    },
+    {
+      "nx": 0.29786,
+      "ny": 0.3196
+    },
+    {
+      "nx": 0.29797,
+      "ny": 0.33478
+    },
+    {
+      "nx": 0.28774,
+      "ny": 0.33466
+    }
+  ],
+  "076": [
+    {
+      "nx": 0.27764,
+      "ny": 0.31961
+    },
+    {
+      "nx": 0.28772,
+      "ny": 0.31961
+    },
+    {
+      "nx": 0.28774,
+      "ny": 0.33462
+    },
+    {
+      "nx": 0.2777,
+      "ny": 0.3346
+    }
+  ],
+  "040": [
+    {
+      "nx": 0.28774,
+      "ny": 0.33469
+    },
+    {
+      "nx": 0.28776,
+      "ny": 0.34476
+    },
+    {
+      "nx": 0.2979,
+      "ny": 0.34485
+    },
+    {
+      "nx": 0.29788,
+      "ny": 0.33483
+    }
+  ],
+  "075": [
+    {
+      "nx": 0.2777,
+      "ny": 0.33465
+    },
+    {
+      "nx": 0.28772,
+      "ny": 0.33466
+    },
+    {
+      "nx": 0.28773,
+      "ny": 0.34475
+    },
+    {
+      "nx": 0.27769,
+      "ny": 0.34478
+    }
+  ],
+  "041": [
+    {
+      "nx": 0.28777,
+      "ny": 0.3448
+    },
+    {
+      "nx": 0.29789,
+      "ny": 0.34492
+    },
+    {
+      "nx": 0.2979,
+      "ny": 0.35488
+    },
+    {
+      "nx": 0.28777,
+      "ny": 0.3549
+    }
+  ],
+  "074": [
+    {
+      "nx": 0.2777,
+      "ny": 0.3448
+    },
+    {
+      "nx": 0.28774,
+      "ny": 0.3448
+    },
+    {
+      "nx": 0.28776,
+      "ny": 0.35491
+    },
+    {
+      "nx": 0.27768,
+      "ny": 0.35493
+    }
+  ]
+};
+    let mappedData = JSON.parse(localStorage.getItem('mappedData') || 'null');
+    if (mappedData) {
+      Object.keys(mappedData).forEach(k => {
+        if (!targets.includes(k)) targets.push(k);
+      });
+    }
+
+    if (!mappedData || Object.keys(mappedData).length === 0) {
+        mappedData = defaultData;
+        localStorage.setItem('mappedData', JSON.stringify(mappedData));
+    }
+    
+    function saveMappedData() {
+        localStorage.setItem('mappedData', JSON.stringify(mappedData));
+    }
+
+    // Set currentIndex automatically based on mappedData
+    // We want the cursor to start at the NEXT available unmapped plot
+    currentIndex = 0;
+    while(targets[currentIndex] && mappedData[targets[currentIndex]]) {
+        currentIndex++;
+    }
+    let currentPoly = [];
+
+    // Core Elements
+    const container = document.getElementById('map-container');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const select = document.getElementById('target-select');
+    const img = document.getElementById('map-image');
+
+    // Pan & Zoom State
+    let scale = 1;
+    let panX = 0;
+    let panY = 0;
+    let isDragging = false;
+    let startDragX = 0;
+    let startDragY = 0;
+
+    // ----- UI INITIALIZATION -----
+    function populateSelect() {
+      select.innerHTML = '';
+      targets.forEach((t, i) => {
+        const opt = document.createElement('option');
+        opt.value = i;
+        const isNum = /^\d+$/.test(t);
+        let displayText = isNum ? `Plot ${t}` : t;
+        
+        // Add checkmark if it's already mapped
+        if (mappedData && mappedData[t]) {
+           displayText = "✅ " + displayText;
+        }
+        
+        opt.textContent = displayText;
+        select.appendChild(opt);
+      });
+      currentIndex = 0;
+      updateUI();
+    }
+
+    function updateUI() {
+      if (currentIndex >= targets.length) {
+        document.getElementById('status').innerText = `Finished!`;
+        return;
+      }
+      const t = targets[currentIndex];
+      const isAmenity = isNaN(parseInt(t));
+      document.getElementById('status').innerText = `Target: ${t}`;
+      select.value = currentIndex;
+
+      if (isAmenity) {
+        document.getElementById('hint').innerText = `Draw irregular shape. Click 'Finish Polygon' when done!`;
+        document.getElementById('btn-done').style.display = 'inline-block';
+      } else {
+        document.getElementById('hint').innerText = `Click 4 corners clockwise (${currentPoly.length}/4)`;
+        document.getElementById('btn-done').style.display = 'none';
+      }
+      draw();
+    }
+
+    // ----- INIT SVG NATIVELY & RASTERIZE FOR ZERO LAG -----
+    let isRasterized = false;
+    img.onload = () => {
+        if (!isRasterized) {
+            isRasterized = true;
+            document.getElementById('status').innerText = 'Rasterizing HD Map...';
+            // Offload to next frame so UI updates
+            setTimeout(() => {
+                const rasterCanvas = document.createElement('canvas');
+                // The SVG intrinsic size is only 800px! 3x was 2400px (very blurry on zoom).
+                // We force a massive 10,000+ pixel canvas so it looks like a perfect vector when zoomed!
+                const targetSize = 12000; 
+                const RASTR_SCALE = Math.max(1, targetSize / Math.max(img.naturalWidth, img.naturalHeight));
+                rasterCanvas.width = img.naturalWidth * RASTR_SCALE;
+                rasterCanvas.height = img.naturalHeight * RASTR_SCALE;
+                const rctx = rasterCanvas.getContext('2d', { alpha: false });
+                rctx.fillStyle = "#1e1e1e"; // match dark background
+                rctx.fillRect(0, 0, rasterCanvas.width, rasterCanvas.height);
+                rctx.drawImage(img, 0, 0, rasterCanvas.width, rasterCanvas.height);
+                
+                // Swap the heavy vector SVG for a pure flat bitmap texture
+                img.src = rasterCanvas.toDataURL('image/webp', 0.85);
+                img.style.willChange = 'transform'; 
+                img.style.backfaceVisibility = 'hidden';
+            }, 100);
+            return; // Exit and wait for the new WebP img to trigger onload again
+        }
+
+        canvas.width = container.clientWidth || window.innerWidth;
+        canvas.height = container.clientHeight || window.innerHeight;
+        
+        const ratio = Math.min(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
+        scale = ratio * 0.95; 
+        panX = (canvas.width - img.naturalWidth * scale) / 2;
+        panY = (canvas.height - img.naturalHeight * scale) / 2;
+        
+        populateSelect();
+        resize();
+    };
+
+    // If already loaded from cache
+    if (img.complete) img.onload();
+
+    // ----- RENDERING ENGINE -----
+    function resize() {
+      canvas.width = container.clientWidth || window.innerWidth;
+      canvas.height = container.clientHeight || window.innerHeight;
+      draw();
+    }
+    window.addEventListener('resize', resize);
+
+    function screenToNorm(sx, sy) {
+      if (!img.src) return { nx: 0, ny: 0 };
+      return {
+        nx: (sx - panX) / (img.naturalWidth * scale),
+        ny: (sy - panY) / (img.naturalHeight * scale)
+      };
+    }
+
+    function normToScreen(nx, ny) {
+      if (!img.src) return { sx: 0, sy: 0 };
+      return {
+        sx: (nx * img.naturalWidth * scale) + panX,
+        sy: (ny * img.naturalHeight * scale) + panY
+      };
+    }
+
+    // Performance Hack: Smooth during drag/zoom, Crisp on idle
+    let renderTimeout;
+    function enableFastRender() {
+        img.style.willChange = 'transform'; // locks layer to GPU for 0 lag
+        clearTimeout(renderTimeout);
+        renderTimeout = setTimeout(() => {
+            img.style.willChange = 'auto'; // forces browser to re-rasterize crisp SVG
+        }, 150);
+    }
+
+    function draw() {
+      if (!img.src) return;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Use CSS transforms on the native image size. 
+      // This prevents the browser from downscaling the image before applying zoom, ensuring razor-sharp pixels!
+      img.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+
+      // Draw all mapped polygons
+      Object.keys(mappedData).forEach(id => {
+        const poly = mappedData[id];
+        ctx.fillStyle = "rgba(46, 204, 113, 0.4)";
+        ctx.strokeStyle = "#2ecc71";
+        ctx.lineWidth = 2; 
+        ctx.beginPath();
+        poly.forEach((pt, i) => {
+          const s = normToScreen(pt.nx, pt.ny);
+          if (i === 0) ctx.moveTo(s.sx, s.sy); else ctx.lineTo(s.sx, s.sy);
+        });
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      });
+
+      // Draw current active trace
+      if (currentPoly.length > 0) {
+        ctx.fillStyle = "rgba(255, 60, 60, 0.5)";
+        ctx.strokeStyle = "#FF3A3A";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        currentPoly.forEach((pt, i) => {
+          const s = normToScreen(pt.nx, pt.ny);
+          if (i === 0) ctx.moveTo(s.sx, s.sy);
+          else ctx.lineTo(s.sx, s.sy);
+          ctx.fillRect(s.sx - 5, s.sy - 5, 10, 10);
+        });
+        ctx.stroke();
+      }
+    }
+
+    // ----- INTERACTION CONTROLS -----
+    container.addEventListener('mousedown', (e) => {
+      if (!img.src) return;
+
+      if (e.button === 1 || e.button === 2 || e.shiftKey) {
+        isDragging = true;
+        startDragX = e.clientX - panX;
+        startDragY = e.clientY - panY;
+        return;
+      }
+
+      if (currentIndex >= targets.length) return;
+      const t = targets[currentIndex];
+      const isAmenity = isNaN(parseInt(t));
+      const n = screenToNorm(e.clientX, e.clientY);
+
+      currentPoly.push(n);
+      if (!isAmenity && currentPoly.length === 4) {
+        mappedData[t] = [...currentPoly]; saveMappedData();
+        currentPoly = [];
+        currentIndex++;
+      }
+      updateUI();
+    });
+
+    let drawPending = false;
+
+    function requestDraw() {
+      if (!drawPending) {
+        drawPending = true;
+        requestAnimationFrame(() => {
+          draw();
+          drawPending = false;
+        });
+      }
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      if (isDragging) {
+        enableFastRender();
+        panX = e.clientX - startDragX;
+        panY = e.clientY - startDragY;
+        requestDraw();
+      }
+    });
+
+    window.addEventListener('mouseup', () => { isDragging = false; });
+    container.addEventListener('contextmenu', e => e.preventDefault());
+
+    container.addEventListener('wheel', (e) => {
+       if (!img.src) return;
+       e.preventDefault();
+       enableFastRender();
+       
+       // Slower zoom for finer control on massive images
+       const zoomIntensity = 0.05; 
+       const mouseX = e.clientX;
+      const mouseY = e.clientY;
+      const oldScale = scale;
+
+      // Zoom relative to current scale (exponential)
+      if (e.deltaY < 0) {
+        scale *= (1 + zoomIntensity);
+      } else {
+        scale /= (1 + zoomIntensity);
+      }
+
+      if (scale < 0.01) scale = 0.01;
+      if (scale > 100) scale = 100;
+
+      const scaleRatio = scale / oldScale;
+      panX = mouseX - (mouseX - panX) * scaleRatio;
+      panY = mouseY - (mouseY - panY) * scaleRatio;
+      requestDraw();
+    }, { passive: false });
+
+    // ----- BUTTONS -----
+    document.getElementById('btn-setup').addEventListener('click', () => {
+      const numPlots = prompt("How many numbered plots?", "50");
+      if (numPlots) {
+        targets = [];
+        for (let i = 1; i <= parseInt(numPlots); i++) {
+          targets.push(("0" + i).slice(-2));
+        }
+        targets.push("Common Area", "Park", "Main Road");
+        populateSelect();
+      }
+    });
+
+    document.getElementById('btn-custom').addEventListener('click', () => {
+      const customName = prompt("Enter name for custom target (e.g. Park 2, 18 Meter Road, Entrance):");
+      if (customName && customName.trim() !== "") {
+        targets.push(customName.trim());
+        populateSelect();
+        currentIndex = targets.length - 1;
+        select.value = currentIndex;
+        currentPoly = [];
+        updateUI();
+      }
+    });
+
+    document.getElementById('btn-undo').addEventListener('click', () => {
+      if (currentPoly.length > 0) {
+        currentPoly.pop();
+      } else if (currentIndex > 0) {
+        currentIndex--;
+        delete mappedData[targets[currentIndex]];
+      }
+      updateUI();
+    });
+
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      if (currentIndex < targets.length) {
+        delete mappedData[targets[currentIndex]]; saveMappedData();
+        currentPoly = [];
+        updateUI();
+      }
+    });
+
+    select.addEventListener('change', (e) => {
+      currentIndex = parseInt(e.target.value);
+      currentPoly = [];
+      updateUI();
+    });
+
+    document.getElementById('btn-skip').addEventListener('click', () => {
+      currentPoly = [];
+      currentIndex++;
+      if (currentIndex >= targets.length) currentIndex = 0;
+      updateUI();
+    });
+
+    document.getElementById('btn-done').addEventListener('click', () => {
+      if (currentPoly.length >= 3) {
+        mappedData[targets[currentIndex]] = [...currentPoly]; saveMappedData();
+        currentPoly = [];
+        currentIndex++;
+        updateUI();
+      }
+    });
+
+    document.getElementById('btn-export').addEventListener('click', () => {
+      const output = {};
+      Object.keys(mappedData).forEach(id => {
+        const arr = [];
+        mappedData[id].forEach(pt => {
+          arr.push(parseFloat(pt.nx.toFixed(5)));
+          arr.push(parseFloat(pt.ny.toFixed(5)));
+        });
+        output[id] = arr;
+      });
+      document.getElementById('output-json').value = JSON.stringify({ coordinates: output }, null, 2);
+      document.getElementById('overlay-screen').style.display = 'flex';
+    });
+
+    document.getElementById('btn-import').addEventListener('click', () => {
+      const input = prompt("Paste the JSON string you want to import/merge here:");
+      if (!input) return;
+      
+      try {
+        const data = JSON.parse(input);
+        const coords = data.coordinates || data; // handle with or without 'coordinates' wrapper
+        
+        let importedCount = 0;
+        Object.keys(coords).forEach(id => {
+          // Convert array [nx, ny, nx, ny] back to object format [{nx, ny}, ...]
+          if (Array.isArray(coords[id])) {
+             const poly = [];
+             // Check if it's already an array of objects
+             if (coords[id].length > 0 && typeof coords[id][0] === 'object') {
+               mappedData[id] = coords[id];
+               importedCount++;
+             } else {
+               // Array of floats
+               for (let i = 0; i < coords[id].length; i += 2) {
+                 poly.push({ nx: coords[id][i], ny: coords[id][i+1] });
+               }
+               mappedData[id] = poly;
+               importedCount++;
+             }
+             
+             if (!targets.includes(id)) {
+               targets.push(id);
+             }
+          }
+        });
+        
+        saveMappedData();
+        populateSelect();
+        updateUI();
+        alert(`Successfully imported/merged ${importedCount} items!`);
+      } catch (err) {
+        alert("Failed to import. Please make sure you pasted valid JSON.\nError: " + err.message);
+      }
+    });
+  </script>
+</body>
+
+</html>
