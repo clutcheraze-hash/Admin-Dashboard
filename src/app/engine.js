@@ -7807,14 +7807,7 @@ function applyColors() {
     return p && p.category !== 'road' && !isNaN(parseInt(id));
   });
 
-  // Spatial cascade order: numerically ascending if ON, descending if OFF
-  validMeshes.sort((a,b) => {
-    const idA = parseInt(a.userData.plotId);
-    const idB = parseInt(b.userData.plotId);
-    return turningOn ? idA - idB : idB - idA;
-  });
-
-  // Assign the target colours for smooth color lerp
+  // Apply colours instantly to eliminate mobile GPU bottleneck
   validMeshes.forEach(mesh => {
     const p = plotData[mesh.userData.plotId];
     let tColorHex = null;
@@ -7822,20 +7815,16 @@ function applyColors() {
     else if (categoryMode) tColorHex = CATEGORY_COLORS[p.category];
     
     if (tColorHex !== null) {
-      mesh.userData.targetColor = new THREE.Color(tColorHex);
+      mesh.material.color.setHex(tColorHex);
+      mesh.material.opacity = 0.90;
     } else {
       // Revert to cream for numbered plots
-      mesh.userData.targetColor = mesh.userData.isNumbered ? new THREE.Color(CREAM_COLOR) : null;
+      if (mesh.userData.isNumbered) {
+        mesh.material.color.setHex(CREAM_COLOR);
+      }
+      mesh.material.opacity = 0.0;
     }
   });
-
-  // Clear any existing active fades to prevent ghosting or conflicts
-  cascadeQueue = validMeshes.map(mesh => ({
-    mesh: mesh,
-    target: turningOn ? 0.90 : 0.0
-  }));
-  cascadeIndex = 0;
-  inProgressFades = [];
 
   // Handle legends
   const legendPanel = document.getElementById('legend-panel');
@@ -8306,43 +8295,7 @@ function animate() {
     }
   }
 
-  // Process smooth color cascade fade sequence queue
-  if (cascadeQueue.length > 0) {
-    // Release 2 plots per frame — slower wave for a silky smooth feel
-    inProgressFades.push(cascadeQueue.shift());
-    if (cascadeQueue.length > 0) inProgressFades.push(cascadeQueue.shift());
-  }
-
-  // Actively lerp the currently fading objects toward their target opacity
-  for (let i = inProgressFades.length - 1; i >= 0; i--) {
-    const item = inProgressFades[i];
-    
-    // Guard against interpolating the physically selected plot to prevent visual clipping
-    if (selectedPlotId === item.mesh.userData.plotId) {
-      inProgressFades.splice(i, 1);
-      continue;
-    }
-
-    const mat = item.mesh.material;
-    const opacityDiff = item.target - mat.opacity;
-    mat.opacity += opacityDiff * 0.08; // slower lerp for buttery smooth fade
-    
-    if (item.mesh.userData.targetColor) mat.color.lerp(item.mesh.userData.targetColor, 0.08);
-
-    let cDist = 0;
-    if (item.mesh.userData.targetColor) {
-      cDist = Math.abs(mat.color.r - item.mesh.userData.targetColor.r) + 
-              Math.abs(mat.color.g - item.mesh.userData.targetColor.g) + 
-              Math.abs(mat.color.b - item.mesh.userData.targetColor.b);
-    }
-
-    // Snap to completion once incredibly close
-    if (Math.abs(opacityDiff) < 0.01 && cDist < 0.001) {
-      mat.opacity = item.target;
-      if (item.mesh.userData.targetColor) mat.color.copy(item.mesh.userData.targetColor);
-      inProgressFades.splice(i, 1);
-    }
-  }
+  // No manual JS material lerping here anymore - colors apply instantly for max mobile performance.
 
   // Update Compass to track camera azimuth angle live
   const compassSvg = document.querySelector('#compass svg');
