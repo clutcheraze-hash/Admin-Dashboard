@@ -7795,6 +7795,7 @@ let statusMode = false;
 let categoryMode = false;
 
 let cascadeQueue = [];
+let cascadeIndex = 0;
 let inProgressFades = [];
 
 function applyColors() {
@@ -7833,6 +7834,7 @@ function applyColors() {
     mesh: mesh,
     target: turningOn ? 0.90 : 0.0
   }));
+  cascadeIndex = 0;
   inProgressFades = [];
 
   // Handle legends
