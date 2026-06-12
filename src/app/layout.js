@@ -1,7 +1,7 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Sri Lakshmi Anjaneya Gardens",
+  title: "GVK Enclave",
   description: "Premium gated plotting community",
 };
 
