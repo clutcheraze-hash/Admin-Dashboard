@@ -7092,8 +7092,8 @@ function buildLayoutTexture() {
         // Create a beautiful vertical gradient for the entrance to make it look like a glowing light beam
         let minY = Infinity, maxY = -Infinity;
         for (let i = 1; i < coords.length; i += 2) {
-          minY = Math.min(minY, coords[i] * PPU);
-          maxY = Math.max(maxY, coords[i] * PPU);
+          minY = Math.min(minY, coords[i] * CH);
+          maxY = Math.max(maxY, coords[i] * CH);
         }
         const grad = ctx.createLinearGradient(0, minY, 0, maxY);
         grad.addColorStop(0, '#1c3e5e'); // darker blue at the top
