@@ -3290,15 +3290,20 @@ const pathSegments = window.location.pathname.split('/');
 const slug = pathSegments[pathSegments.length - 1] || 'sri-lakshmi';
 
 let project = null;
-const { data: fetchedProject, error: projError } = await supabase
-  .from('projects')
-  .select('*')
-  .eq('slug', slug)
-  .single();
 
-if (fetchedProject) {
-  project = fetchedProject;
-} else {
+if (supabase) {
+  const { data: fetchedProject, error: projError } = await supabase
+    .from('projects')
+    .select('*')
+    .eq('slug', slug)
+    .single();
+
+  if (fetchedProject) {
+    project = fetchedProject;
+  }
+}
+
+if (!project) {
   // Ultra-robust multi-tenant fallback if projects table is empty or RLS is blocking
   if (slug === 'gvk-enclave' || slug === 'gvk') {
     project = {
