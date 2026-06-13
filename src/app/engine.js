@@ -7096,8 +7096,8 @@ function buildLayoutTexture() {
           maxY = Math.max(maxY, coords[i] * CH);
         }
         const grad = ctx.createLinearGradient(0, minY, 0, maxY);
-        grad.addColorStop(0, '#1c3e5e'); // darker blue at the top
-        grad.addColorStop(1, '#4facfe'); // vibrant glowing cyan/blue at the bottom
+        grad.addColorStop(0, 'rgba(59, 126, 159, 0.8)'); // subtle transparent top blue
+        grad.addColorStop(1, 'rgba(79, 172, 254, 0.9)'); // vibrant neon cyan/blue bottom
         ctx.fillStyle = grad;
       } else {
         ctx.fillStyle = fill;
@@ -7121,8 +7121,9 @@ function buildLayoutTexture() {
       stroke = CANVAS_COLORS.border;
       lineW = 1.5; 
     } else if (id === 'Entrance' || lowerId.includes('exit')) {
-      stroke = CANVAS_COLORS.entrance;
-      lineW = 2.0; 
+      stroke = null; // No border to make it float like a neon light
+      lineW = 0; 
+
     } else if (lowerId.includes('park') || lowerId.includes('garden') || lowerId.includes('common')) {
       stroke = CANVAS_COLORS.border;
       lineW = 2.0; 
