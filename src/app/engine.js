@@ -7203,8 +7203,7 @@ function buildLayoutTexture() {
     // Determine font size
     let fontSize = 56;
     if (id === 'Entrance') {
-      fontSize = 110; // Massive ENTRY text
-
+      fontSize = 65; // Clear ENTRY text, vertical
     } else if (/^\d+$/.test(id)) {
       fontSize = 52; // Unused for now, but kept for consistency
     } else if (!id.toLowerCase().includes('road')) {
@@ -7212,19 +7211,18 @@ function buildLayoutTexture() {
     }
     ctx.font = `bold ${Math.round(fontSize * (CW/8192))}px Inter, Arial, sans-serif`;
 
-    // Rotate vertical roads 90°
-    const isHorizontal = ['18 Meter Road', 'Middle Long Road', 'Road 1-114', 'Park T-L', 'Park T-R', 'Entrance'].includes(id);
-    if (!isHorizontal) {
+// Rotate vertical roads 90
+    const isHorizontal = ['18 Meter Road', 'Middle Long Road', 'Road 1-114', 'Park T-L', 'Park T-R'].includes(id);
+    if (!isHorizontal && id !== 'Entrance') {
       ctx.translate(cx3, cy3);
       ctx.rotate(-Math.PI / 2);
       ctx.fillText(labelText, 0, 0);
     } else {
       if (id === 'Entrance') {
-        // Tweak ENTRY placement if needed (tilt slightly like the screenshot)
-        // Shift left to overlap the road/park, and down to sit near the bottom boundary
-        ctx.translate(cx3 - (25 * (CW/8192)), cy3 + (30 * (CW/8192))); 
-        ctx.rotate(-Math.PI / 12); // -15 degrees angle
-        ctx.fillStyle = '#ffffff'; // pure white text
+        // Position ENTRY vertically to the right of the blue entrance area
+        ctx.translate(maxX + (45 * (CW/8192)), cy3); 
+        ctx.rotate(-Math.PI / 2); // Read from bottom to top
+        ctx.fillStyle = '#cccccc'; // light grey text matching new screenshot
         ctx.fillText(labelText, 0, 0);
       } else {
         ctx.fillText(labelText, cx3, cy3);
