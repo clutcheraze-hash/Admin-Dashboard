@@ -6730,24 +6730,14 @@ if (slug === 'gvk-enclave' || slug === 'gvk') {
     0.66124
   ],
   "Entrance": [
-    0.35711,
-    0.52041,
-    0.36658,
-    0.52038,
-    0.3666,
-    0.51865,
-    0.36716,
-    0.51865,
-    0.36714,
-    0.53419,
-    0.36662,
-    0.53418,
-    0.3666,
-    0.53314,
-    0.35712,
-    0.53311,
-    0.35711,
-    0.52044
+    0.34938,
+    0.52051,
+    0.35701,
+    0.52047,
+    0.35703,
+    0.53298,
+    0.34958,
+    0.53296
   ],
   "Entrance Road": [
     0.32579,
@@ -7098,7 +7088,20 @@ function buildLayoutTexture() {
 
     if (fill) {
       drawPolyPath(coords);
-      ctx.fillStyle = fill;
+      if (id === 'Entrance') {
+        // Create a beautiful vertical gradient for the entrance to make it look like a glowing light beam
+        let minY = Infinity, maxY = -Infinity;
+        for (let i = 1; i < coords.length; i += 2) {
+          minY = Math.min(minY, coords[i] * PPU);
+          maxY = Math.max(maxY, coords[i] * PPU);
+        }
+        const grad = ctx.createLinearGradient(0, minY, 0, maxY);
+        grad.addColorStop(0, '#1c3e5e'); // darker blue at the top
+        grad.addColorStop(1, '#4facfe'); // vibrant glowing cyan/blue at the bottom
+        ctx.fillStyle = grad;
+      } else {
+        ctx.fillStyle = fill;
+      }
       ctx.fill();
     }
   }
@@ -7159,7 +7162,7 @@ function buildLayoutTexture() {
       labelText = 'Park';
       isLabelValid = true;
     } else if (id === 'Entrance') {
-      labelText = 'Entrance';
+      labelText = 'ENTRY';
       isLabelValid = true;
     } else if (id.toLowerCase().includes('common')) {
       labelText = 'Common Area';
@@ -7186,7 +7189,8 @@ function buildLayoutTexture() {
     // Determine font size
     let fontSize = 56;
     if (id === 'Entrance') {
-      fontSize = 24; // Much smaller to fit in the small entrance box
+      fontSize = 50; // Large and clear ENTRY text
+
     } else if (/^\d+$/.test(id)) {
       fontSize = 52; // Unused for now, but kept for consistency
     } else if (!id.toLowerCase().includes('road')) {
@@ -7195,13 +7199,21 @@ function buildLayoutTexture() {
     ctx.font = `bold ${Math.round(fontSize * (CW/8192))}px Inter, Arial, sans-serif`;
 
     // Rotate vertical roads 90°
-    const isHorizontal = ['18 Meter Road', 'Middle Long Road', 'Road 1-114', 'Park T-L', 'Park T-R'].includes(id);
+    const isHorizontal = ['18 Meter Road', 'Middle Long Road', 'Road 1-114', 'Park T-L', 'Park T-R', 'Entrance'].includes(id);
     if (!isHorizontal) {
       ctx.translate(cx3, cy3);
       ctx.rotate(-Math.PI / 2);
       ctx.fillText(labelText, 0, 0);
     } else {
-      ctx.fillText(labelText, cx3, cy3);
+      if (id === 'Entrance') {
+        // Tweak ENTRY placement if needed (tilt slightly like the screenshot)
+        ctx.translate(cx3, cy3 + 40); // Shift slightly down
+        ctx.rotate(-Math.PI / 16); // Gentle angle
+        ctx.fillStyle = '#e0e0e0'; // light gray text matching screenshot
+        ctx.fillText(labelText, 0, 0);
+      } else {
+        ctx.fillText(labelText, cx3, cy3);
+      }
     }
     ctx.restore();
   }
@@ -7625,6 +7637,8 @@ function showPopup(p) {
   document.getElementById('popup-badge').classList.toggle('hidden', !p.irregular);
   
   // Show Inquire button ONLY if plot is available
+  // Temporarily disabled until dashboard is built
+  /*
   const btnInquire = document.getElementById('btn-inquire');
   if (p.status === 'available') {
     btnInquire.classList.remove('hidden');
@@ -7632,6 +7646,7 @@ function showPopup(p) {
   } else {
     btnInquire.classList.add('hidden');
   }
+  */
   
   popup.classList.remove('hidden');
 }

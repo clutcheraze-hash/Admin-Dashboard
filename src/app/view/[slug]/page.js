@@ -141,9 +141,11 @@ export default function Home() {
         <div id="popup-area-sqm"></div>
         <div id="popup-area-sqft"></div>
         <div id="popup-badge" className="hidden">Unique Site</div>
+        {/* Inquire button temporarily removed until dashboard is built 
         <button id="btn-inquire" className="action-btn hidden" style={{ marginTop: '12px', width: '100%', background: '#5eba7d', color: '#fff', border: 'none' }}>
           Inquire Now
         </button>
+        */}
       </div>
 
       {/* Lead Capture Modal */}
