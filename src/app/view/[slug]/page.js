@@ -13,16 +13,21 @@ export default function Home() {
 
   useEffect(() => {
     async function fetchProject() {
-      const { data, error } = await supabase
-        .from('projects')
-        .select('*')
-        .eq('slug', slug)
-        .single();
+      let data = null;
+      
+      if (supabase) {
+        const res = await supabase
+          .from('projects')
+          .select('*')
+          .eq('slug', slug)
+          .single();
+        data = res.data;
+      }
       
       if (data) {
         setProject(data);
       } else {
-        // Dynamic multi-tenant fallback
+        // Dynamic multi-tenant fallback if supabase fails or is missing keys
         if (slug === 'gvk-enclave' || slug === 'gvk' || slug === 'vv-infra' || slug === 'vvinfra') {
           setProject({
             slug: 'gvk-enclave',
