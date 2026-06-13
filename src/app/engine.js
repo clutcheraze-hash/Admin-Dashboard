@@ -7203,7 +7203,7 @@ function buildLayoutTexture() {
     // Determine font size
     let fontSize = 56;
     if (id === 'Entrance') {
-      fontSize = 50; // Large and clear ENTRY text
+      fontSize = 110; // Massive ENTRY text
 
     } else if (/^\d+$/.test(id)) {
       fontSize = 52; // Unused for now, but kept for consistency
@@ -7221,9 +7221,10 @@ function buildLayoutTexture() {
     } else {
       if (id === 'Entrance') {
         // Tweak ENTRY placement if needed (tilt slightly like the screenshot)
-        ctx.translate(cx3, cy3 + 40); // Shift slightly down
-        ctx.rotate(-Math.PI / 16); // Gentle angle
-        ctx.fillStyle = '#e0e0e0'; // light gray text matching screenshot
+        // Shift left to overlap the road/park, and down to sit near the bottom boundary
+        ctx.translate(cx3 - (25 * (CW/8192)), cy3 + (30 * (CW/8192))); 
+        ctx.rotate(-Math.PI / 12); // -15 degrees angle
+        ctx.fillStyle = '#ffffff'; // pure white text
         ctx.fillText(labelText, 0, 0);
       } else {
         ctx.fillText(labelText, cx3, cy3);
