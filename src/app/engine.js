@@ -3334,30 +3334,38 @@ if (project?.id) {
   if (project.plane_w) PLANE_W = Number(project.plane_w);
   if (project.plane_h) PLANE_H = Number(project.plane_h);
 
-  const { data: files } = await supabase.storage.from('project_media').list(project.id);
-  if (files && files.length > 0) {
-    const validFiles = files.filter(f => !f.name.startsWith('.'));
-    if (validFiles.length > 0) {
-      const grid = document.getElementById('gallery-grid');
-      grid.innerHTML = '';
-      validFiles.forEach(f => {
-        const img = document.createElement('img');
-        img.src = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/project_media/${project.id}/${f.name}`;
-        img.alt = f.name;
-        img.loading = "lazy";
-        img.decoding = "async";
-        grid.appendChild(img);
-      });
+  if (supabase) {
+    const { data: files } = await supabase.storage.from('project_media').list(project.id);
+    if (files && files.length > 0) {
+      const validFiles = files.filter(f => !f.name.startsWith('.'));
+      if (validFiles.length > 0) {
+        const grid = document.getElementById('gallery-grid');
+        if (grid) {
+          grid.innerHTML = '';
+          validFiles.forEach(f => {
+            const img = document.createElement('img');
+            img.src = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/project_media/${project.id}/${f.name}`;
+            img.alt = f.name;
+            img.loading = "lazy";
+            img.decoding = "async";
+            grid.appendChild(img);
+          });
+        }
+      }
     }
   }
 }
 
-const { data: rawPlots, error } = await supabase
-  .from('plots')
-  .select('*')
-  .eq('project_id', project?.id);
-  
-if (error) console.error("Error fetching plots:", error);
+let rawPlots = null;
+if (supabase) {
+  const { data, error } = await supabase
+    .from('plots')
+    .select('*')
+    .eq('project_id', project?.id);
+    
+  if (error) console.error("Error fetching plots:", error);
+  rawPlots = data;
+}
 
 const manualCoordinates = {};
 if (slug === 'gvk-enclave' || slug === 'gvk') {
