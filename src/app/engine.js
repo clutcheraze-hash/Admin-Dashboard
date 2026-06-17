@@ -7312,7 +7312,9 @@ document.fonts.ready.then(() => {
     const plotSizeX = p.plotW;
     const plotSizeY = p.plotH;
     
-    const finalSize = Math.min(plotSizeX * 0.45, plotSizeY * 0.45, 5.5);
+    // Adjusted from 0.85 down to 0.60 to keep it neat and avoid looking clumsy, 
+    // while still being noticeably larger and more readable than the original 0.45.
+    const finalSize = Math.min(plotSizeX * 0.60, plotSizeY * 0.60, 5.5);
     
     const geo = new THREE.PlaneGeometry(finalSize, finalSize);
     
@@ -7397,9 +7399,9 @@ const mouse = new THREE.Vector2();
 
 // Creates an info canvas label that goes directly ON the selected plot
 function createSelectedInfoLabel(p) {
-  // Plane dims: 80% of actual plot — no minimum floor so short/small plots never overflow
-  const pw = p.plotW * 0.80;
-  const ph = p.plotH * 0.80;
+  // Plane dims: increased from 80% to 95% of actual plot to give more physical area for the text
+  const pw = p.plotW * 0.95;
+  const ph = p.plotH * 0.95;
   const aspect = pw / ph;
 
   // Canvas matches the plot's aspect ratio to avoid stretching text
@@ -7423,28 +7425,38 @@ function createSelectedInfoLabel(p) {
 
   // Font sizes scale with the SHORT side of the canvas so they always fit
   const shortSide = Math.min(canvasW, canvasH);
-  const numSize = Math.round(shortSide * 0.70); // Massively increased for zoom-out legibility
+  
+  // Massively increased from 0.70 to 0.90 to maximize space for plot numbers
+  const numSize = Math.round(shortSide * 0.90); 
   const areaSize = Math.round(shortSide * 0.18);
   const ftSize = Math.round(shortSide * 0.15);
 
   ctx.font = `800 ${numSize}px Inter`;
   
   // Draw thick black outline for extreme contrast when zoomed out
-  ctx.lineWidth = Math.max(3, shortSide * 0.02);
+  ctx.lineWidth = Math.max(3, shortSide * 0.03);
   ctx.strokeStyle = '#000000';
-  ctx.strokeText(String(p.id), cx, canvasH * 0.32);
+  
+  // If it's a very small plot, center the number vertically (as areas likely won't fit anyway)
+  // Or just center it for all plots if areas are disabled.
+  const isGVK = window.location.pathname ? window.location.pathname.includes('gvk') : false;
+  const yPos = isGVK ? canvasH * 0.5 : canvasH * 0.32;
+  
+  ctx.strokeText(String(p.id), cx, yPos);
   
   // Fill with white
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(String(p.id), cx, canvasH * 0.32);
+  ctx.fillText(String(p.id), cx, yPos);
 
-  ctx.font = `700 ${areaSize}px Inter`;
-  ctx.fillStyle = '#ffffff'; // increased opacity to robust white
-  ctx.fillText(`${p.area_sqm} m\u00B2`, cx, canvasH * 0.65);
+  if (!isGVK) {
+    ctx.font = `700 ${areaSize}px Inter`;
+    ctx.fillStyle = '#ffffff'; // increased opacity to robust white
+    ctx.fillText(`${p.area_sqm} m\u00B2`, cx, canvasH * 0.65);
 
-  ctx.font = `600 ${ftSize}px Inter`;
-  ctx.fillStyle = 'rgba(255,255,255,0.95)'; // increased opacity
-  ctx.fillText(`${Number(p.area_sqft).toLocaleString()} ft\u00B2`, cx, canvasH * 0.85);
+    ctx.font = `600 ${ftSize}px Inter`;
+    ctx.fillStyle = 'rgba(255,255,255,0.95)'; // increased opacity
+    ctx.fillText(`${Number(p.area_sqft).toLocaleString()} ft\u00B2`, cx, canvasH * 0.85);
+  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
