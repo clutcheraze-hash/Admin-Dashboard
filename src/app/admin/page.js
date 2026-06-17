@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 export default function AdminLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [isSignUp, setIsSignUp] = useState(false);
   const [message, setMessage] = useState("");
   const router = useRouter();
 
@@ -14,23 +13,16 @@ export default function AdminLogin() {
     e.preventDefault();
     setMessage("Processing...");
 
-    if (isSignUp) {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-      });
-      if (error) setMessage(error.message);
-      else setMessage("Success! Check your email to confirm (or if email confirmation is off, just log in).");
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+    
+    if (error) {
+      setMessage(error.message);
     } else {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-      if (error) setMessage(error.message);
-      else {
-        setMessage("Logged in successfully!");
-        router.push("/admin/dashboard");
-      }
+      setMessage("Logged in successfully!");
+      router.push("/admin/dashboard");
     }
   };
 
@@ -73,18 +65,10 @@ export default function AdminLogin() {
             type="submit"
             className="w-full bg-[#D4AF37] text-black font-semibold py-3 px-4 rounded-md hover:bg-[#FFDF73] transition-colors"
           >
-            {isSignUp ? "Create Admin Account" : "Secure Login"}
+            Secure Login
           </button>
         </form>
 
-        <div className="mt-6 text-center">
-          <button
-            onClick={() => setIsSignUp(!isSignUp)}
-            className="text-sm text-gray-400 hover:text-white transition-colors"
-          >
-            {isSignUp ? "Already have an account? Log in" : "Need an account? Sign up"}
-          </button>
-        </div>
       </div>
     </div>
   );

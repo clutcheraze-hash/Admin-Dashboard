@@ -302,13 +302,15 @@ export default function Home() {
                 <span className="info-brand-sub">{project?.name ? project.name.split(' ').slice(2).join(' ') : ""}</span>
               </div>
             </div>
-            <p className="info-description">
-              {project?.description || ""}
+            <p className="info-description" style={{ lineHeight: '1.6', fontSize: '14px', marginBottom: '16px', textAlign: 'justify' }}>
+              {slug.includes('gvk') 
+                ? `"GVK Enclave" is a premium gated plotting community designed with precision and elegance. Featuring a grand illuminated entrance, wide internal roads, landscaped open spaces, and well-planned residential plots, the project offers the perfect environment to build your dream home amidst scenic hill views and lush greenery.`
+                : (project?.description || "")}
             </p>
             <div className="info-details">
-              <div className="info-row"><strong>Total Plots:</strong> {project?.total_plots || 0}</div>
-              <div className="info-row"><strong>Location:</strong> {project?.location || "Talur Road, Ballari"}</div>
-              <div className="info-row"><strong>Plot Sizes:</strong> {slug === 'vv-infra' || slug === 'vvinfra' ? "93 m² to 294.53 m²" : "93 m² to 294.53 m²"}</div>
+              <div className="info-row"><strong>Total Plots:</strong> {slug.includes('gvk') ? 318 : (project?.total_plots || 0)}</div>
+              <div className="info-row"><strong>Location:</strong> {slug.includes('gvk') ? "Cowl Bazaar, Ballari" : (project?.location || "Talur Road, Ballari")}</div>
+              <div className="info-row"><strong>Plot Sizes:</strong> {slug.includes('gvk') ? "93 m² to 294.53 m²" : "93 m² to 294.53 m²"}</div>
             </div>
           </div>
         </div>

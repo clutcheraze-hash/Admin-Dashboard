@@ -3330,7 +3330,21 @@ if (!project) {
 window.CURRENT_PROJECT_ID = project?.id;
 window.CURRENT_PROJECT_NAME = project?.name;
 
-if (project?.id) {
+
+  let themeConfig = {};
+  if (project?.theme_config) {
+    try {
+      themeConfig = typeof project.theme_config === 'string' ? JSON.parse(project.theme_config) : project.theme_config;
+    } catch(e) {}
+  }
+  
+  // Apply theme color dynamically via CSS variables
+  if (themeConfig.theme_color) {
+    document.documentElement.style.setProperty('--brand-color', themeConfig.theme_color);
+    document.documentElement.style.setProperty('--accent-color', themeConfig.theme_color);
+  }
+
+  if (project?.id) {
   if (project.plane_w) PLANE_W = Number(project.plane_w);
   if (project.plane_h) PLANE_H = Number(project.plane_h);
 
@@ -8076,19 +8090,31 @@ function interpolateGPS(corners, x, y) {
   return [finalLat, finalLng];
 }
 
+// Global Map Calibration Variables
+window.mapCornersGVK = {
+  nw: { lat: 15.130604718418306, lng: 76.89771129422266 },
+  ne: { lat: 15.131024507177207, lng: 76.90905947699156 },
+  se: { lat: 15.122514490616162, lng: 76.90864222319128 },
+  sw: { lat: 15.12265438640761, lng: 76.89789621667472 }
+};
+window.mapCornersSri = {
+  nw: { lat: 15.180339897040298, lng: 76.90851330757143 },
+  ne: { lat: 15.180169053435206, lng: 76.91250443458557 },
+  se: { lat: 15.177233499928514, lng: 76.91251516342165 },
+  sw: { lat: 15.177181706049078, lng: 76.90836310386659 }
+};
+
+window.isGVKLayout = window.location.pathname.includes('gvk');
+window.mapCorners = window.isGVKLayout ? window.mapCornersGVK : window.mapCornersSri;
+
 // Generate native Leaflet polygons based on locked coordinates
-function redrawNativePolygons() {
+window.redrawNativePolygons = function() {
   if (!leafletMap || !leafletPolygonsLayer) return;
   
   leafletPolygonsLayer.clearLayers();
   
   // Final GPS locking coordinates
-  const corners = {
-    nw: { lat: 15.180339897040298, lng: 76.90851330757143 },
-    ne: { lat: 15.180169053435206, lng: 76.91250443458557 },
-    se: { lat: 15.177233499928514, lng: 76.91251516342165 },
-    sw: { lat: 15.177181706049078, lng: 76.90836310386659 }
-  };
+  const corners = window.mapCorners;
 
   // Calculate dynamic line thickness based on zoom level to ensure clean gridlines everywhere
   const currentZoom = leafletMap.getZoom();
@@ -8167,13 +8193,24 @@ document.getElementById('btn-map-view').addEventListener('click', () => {
     document.getElementById('compass').style.display = 'none';
     
     if (!leafletMap) {
-      const centerLat = (15.180339897040298 + 15.177233499928514) / 2;
-      const centerLng = (76.90851330757143 + 76.91251516342165) / 2;
+      const isGVK = window.location.pathname.includes('gvk');
+      let centerLat, centerLng, initialZoom;
+      if (isGVK) {
+        // Center vertically (y=0.5), shift right (x=0.6) to leave room for UI, and zoom out enough to fit 1km height.
+        const [clat, clng] = interpolateGPS(window.mapCornersGVK, 0.6, 0.5);
+        centerLat = clat;
+        centerLng = clng;
+        initialZoom = 17.1; 
+      } else {
+        centerLat = (15.180339897040298 + 15.177233499928514) / 2;
+        centerLng = (76.90851330757143 + 76.91251516342165) / 2;
+        initialZoom = 18.6;
+      }
       
-      leafletMap = L.map('leaflet-map', { zoomControl: false, zoomSnap: 0.1, zoomDelta: 0.5 }).setView([centerLat, centerLng], 18.6);
+      leafletMap = L.map('leaflet-map', { zoomControl: false, zoomSnap: 0.1, zoomDelta: 0.5 }).setView([centerLat, centerLng], initialZoom);
       
       // Keep boundaries dynamically scaled on zoom to avoid thick line clumping
-      leafletMap.on('zoomend', redrawNativePolygons);
+      leafletMap.on('zoomend', window.redrawNativePolygons);
       
       L.control.zoom({ position: 'topright' }).addTo(leafletMap);
       
@@ -8183,11 +8220,15 @@ document.getElementById('btn-map-view').addEventListener('click', () => {
       }).addTo(leafletMap);
 
       leafletPolygonsLayer = L.layerGroup().addTo(leafletMap);
-      redrawNativePolygons();
+      window.redrawNativePolygons();
     } else {
-      redrawNativePolygons();
+      window.redrawNativePolygons();
       leafletMap.invalidateSize();
     }
+    
+    // Hide calibration UI (if any exists)
+    const debugUI = document.getElementById('map-debug-ui');
+    if (debugUI) debugUI.classList.add('hidden');
   } else {
     mc.classList.add('hidden');
     cc.style.display = '';
@@ -8197,7 +8238,11 @@ document.getElementById('btn-map-view').addEventListener('click', () => {
 });
 
 document.getElementById('btn-locate').addEventListener('click', () => {
-  window.open('https://maps.app.goo.gl/Q3nZAtnFWhMkbGUq7', '_blank');
+  const isGVK = window.location.pathname.includes('gvk');
+  const mapsUrl = isGVK 
+    ? 'https://maps.app.goo.gl/C4nRnpS5zJWQqimP7' 
+    : 'https://maps.app.goo.gl/Q3nZAtnFWhMkbGUq7';
+  window.open(mapsUrl, '_blank');
 });
 
 document.getElementById('btn-gallery').addEventListener('click', () => document.getElementById('gallery-modal').classList.remove('hidden'));
@@ -8390,7 +8435,8 @@ requestAnimationFrame(() => {
   }
 });
 
-console.log('Sri Lakshmi Anjaneya Gardens — Image-based viewer loaded:', Object.keys(plotData).length, 'plots');
+// Map calibration logic removed as requested.
+console.log('Sri Lakshmi Anjaneya Gardens / GVK Enclave — Image-based viewer loaded:', Object.keys(plotData).length, 'plots');
 
 // ════════════════════════════════════════════════════════
 //  LIGHTBOX LOGIC
