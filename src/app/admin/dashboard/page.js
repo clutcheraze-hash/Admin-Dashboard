@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import styles from "./dashboard.module.css";
 import { supabase } from "../../../lib/supabase";
@@ -8,6 +8,121 @@ import { createClientAccount } from "../../actions/auth";
 
 import imageCompression from 'browser-image-compression';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+
+function CategoryDropdown({ category, onChange, disabled }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const currentCat = category || 'residential';
+  const isCommercial = currentCat === 'commercial';
+
+  return (
+    <div ref={dropdownRef} style={{ position: 'relative', display: 'inline-block' }}>
+      <button 
+        disabled={disabled}
+        onClick={() => setIsOpen(!isOpen)}
+        style={{
+          background: isCommercial ? 'rgba(245, 158, 11, 0.1)' : 'rgba(139, 161, 181, 0.1)',
+          color: isCommercial ? '#f59e0b' : '#8ba1b5',
+          border: isCommercial ? '1px solid rgba(245, 158, 11, 0.3)' : '1px solid rgba(139, 161, 181, 0.3)',
+          padding: '6px 12px 6px 16px',
+          borderRadius: '20px',
+          fontSize: '11px',
+          fontWeight: '600',
+          textTransform: 'uppercase',
+          letterSpacing: '0.5px',
+          cursor: disabled ? 'not-allowed' : 'pointer',
+          outline: 'none',
+          textAlign: 'center',
+          transition: 'all 0.2s ease',
+          width: '130px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          opacity: disabled ? 0.5 : 1
+        }}
+      >
+        <span>{currentCat}</span>
+        <svg 
+          width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg"
+          style={{
+            transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+            transition: 'transform 0.2s',
+            marginLeft: '8px'
+          }}
+        >
+          <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      </button>
+
+      {isOpen && (
+        <div style={{
+          position: 'absolute',
+          top: '100%',
+          left: 0,
+          right: 0,
+          marginTop: '6px',
+          background: '#1e1e1e',
+          border: '1px solid rgba(255,255,255,0.1)',
+          borderRadius: '12px',
+          overflow: 'hidden',
+          zIndex: 50,
+          boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
+          display: 'flex',
+          flexDirection: 'column'
+        }}>
+          <div 
+            onClick={() => { onChange('residential'); setIsOpen(false); }}
+            style={{
+              padding: '10px 16px',
+              fontSize: '11px',
+              fontWeight: '600',
+              textTransform: 'uppercase',
+              color: '#8ba1b5',
+              cursor: 'pointer',
+              borderBottom: '1px solid rgba(255,255,255,0.05)',
+              background: currentCat === 'residential' ? 'rgba(139, 161, 181, 0.1)' : 'transparent',
+              textAlign: 'left',
+              transition: 'background 0.2s'
+            }}
+            onMouseEnter={(e) => e.target.style.background = 'rgba(139, 161, 181, 0.15)'}
+            onMouseLeave={(e) => e.target.style.background = currentCat === 'residential' ? 'rgba(139, 161, 181, 0.1)' : 'transparent'}
+          >
+            Residential
+          </div>
+          <div 
+            onClick={() => { onChange('commercial'); setIsOpen(false); }}
+            style={{
+              padding: '10px 16px',
+              fontSize: '11px',
+              fontWeight: '600',
+              textTransform: 'uppercase',
+              color: '#f59e0b',
+              cursor: 'pointer',
+              background: currentCat === 'commercial' ? 'rgba(245, 158, 11, 0.1)' : 'transparent',
+              textAlign: 'left',
+              transition: 'background 0.2s'
+            }}
+            onMouseEnter={(e) => e.target.style.background = 'rgba(245, 158, 11, 0.15)'}
+            onMouseLeave={(e) => e.target.style.background = currentCat === 'commercial' ? 'rgba(245, 158, 11, 0.1)' : 'transparent'}
+          >
+            Commercial
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const [plots, setPlots] = useState([]);
@@ -35,6 +150,15 @@ export default function Dashboard() {
   // CRM Modal State
   const [crmModalOpen, setCrmModalOpen] = useState(false);
   const [editingPlot, setEditingPlot] = useState(null);
+  
+  // Payment Log State
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
+  const [paymentType, setPaymentType] = useState('installment');
+
+  // Lead Notes State
+  const [leadNotesModalOpen, setLeadNotesModalOpen] = useState(false);
+  const [editingLead, setEditingLead] = useState(null);
 
   // Settings State
   const [themeConfig, setThemeConfig] = useState({
@@ -186,6 +310,45 @@ export default function Dashboard() {
     fetchLeads();
   }
 
+  async function updateLeadNotes(e) {
+    e.preventDefault();
+    setUpdating(editingLead.id);
+    const { error } = await supabase.from("leads").update({ notes: editingLead.notes }).eq("id", editingLead.id);
+    if (!error) {
+      setLeads(leads.map(l => l.id === editingLead.id ? editingLead : l));
+      setLeadNotesModalOpen(false);
+    } else {
+      alert("Error saving notes: " + error.message);
+    }
+    setUpdating(null);
+  }
+
+  async function toggleProjectActive(projectId, currentStatus) {
+    setUpdating(projectId);
+    const { error } = await supabase.from('projects').update({ is_active: !currentStatus }).eq('id', projectId);
+    if (!error) {
+      setProjects(projects.map(p => p.id === projectId ? { ...p, is_active: !currentStatus } : p));
+    }
+    setUpdating(null);
+  }
+
+  async function toggleProfileActive(profileId, currentStatus) {
+    setUpdating(profileId);
+    const { error } = await supabase.from('profiles').update({ is_active: !currentStatus }).eq('id', profileId);
+    if (!error) {
+      setProfiles(profiles.map(p => p.id === profileId ? { ...p, is_active: !currentStatus } : p));
+    }
+    setUpdating(null);
+  }
+
+  function addPaymentLog() {
+    if (!paymentAmount || !paymentDate) return alert("Please fill amount and date");
+    const history = editingPlot.payment_history || [];
+    const newEntry = { id: Date.now().toString(), amount: paymentAmount, date: paymentDate, type: paymentType };
+    setEditingPlot({ ...editingPlot, payment_history: [...history, newEntry] });
+    setPaymentAmount('');
+  }
+
   async function saveCRMData(e) {
     e.preventDefault();
     setUpdating(editingPlot.id);
@@ -199,7 +362,8 @@ export default function Dashboard() {
       total_amount: editingPlot.total_amount,
       advance_paid: editingPlot.advance_paid,
       registration_paid: editingPlot.registration_paid,
-      installments_paid: editingPlot.installments_paid
+      installments_paid: editingPlot.installments_paid,
+      payment_history: editingPlot.payment_history
     }).eq('id', editingPlot.id);
     
     if (!error) {
@@ -440,32 +604,11 @@ export default function Dashboard() {
                       <td className={styles.td}><span className={styles.plotNumber}>{plot.plot_number}</span></td>
                       <td className={styles.td}>{plot.projects?.name}</td>
                       <td className={styles.td}>
-                        <select
-                          value={plot.category || 'residential'}
-                          onChange={(e) => changeCategory(plot.id, e.target.value)}
-                          disabled={updating === plot.id}
-                          style={{
-                            background: plot.category === 'commercial' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(139, 161, 181, 0.1)',
-                            color: plot.category === 'commercial' ? '#f59e0b' : '#8ba1b5',
-                            border: plot.category === 'commercial' ? '1px solid rgba(245, 158, 11, 0.3)' : '1px solid rgba(139, 161, 181, 0.3)',
-                            padding: '6px 16px',
-                            borderRadius: '20px',
-                            fontSize: '11px',
-                            fontWeight: '600',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.5px',
-                            cursor: 'pointer',
-                            outline: 'none',
-                            appearance: 'none',
-                            WebkitAppearance: 'none',
-                            textAlign: 'center',
-                            transition: 'all 0.2s ease',
-                            width: '120px'
-                          }}
-                        >
-                          <option value="residential" style={{ background: '#111', color: '#8ba1b5' }}>Residential</option>
-                          <option value="commercial" style={{ background: '#111', color: '#f59e0b' }}>Commercial</option>
-                        </select>
+                        <CategoryDropdown 
+                          category={plot.category} 
+                          onChange={(val) => changeCategory(plot.id, val)} 
+                          disabled={updating === plot.id} 
+                        />
                       </td>
                       <td className={styles.td}>
                         <div className={styles.statusIndicator}>
@@ -591,6 +734,32 @@ export default function Dashboard() {
                     </div>
                  </div>
 
+                 <h3 style={{ fontSize: '14px', color: '#ffcc00', borderBottom: '1px solid rgba(255,204,0,0.3)', paddingBottom: '8px', marginBottom: '16px', marginTop: '24px' }}>Payment Log</h3>
+                 <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: '8px', padding: '16px', marginBottom: '24px' }}>
+                    <div style={{ maxHeight: '150px', overflowY: 'auto', marginBottom: '16px' }}>
+                      {(!editingPlot.payment_history || editingPlot.payment_history.length === 0) ? (
+                         <div style={{ color: 'rgba(255,255,255,0.3)', fontSize: '12px', textAlign: 'center' }}>No payments logged yet.</div>
+                      ) : (
+                         editingPlot.payment_history.map(log => (
+                           <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                             <span style={{ color: '#fff' }}>₹{Number(log.amount).toLocaleString()}</span>
+                             <span style={{ color: 'rgba(255,255,255,0.5)' }}>{log.date} ({log.type})</span>
+                           </div>
+                         ))
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <input type="number" placeholder="Amount" value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} style={{ flex: 1, background: '#111', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', padding: '8px', borderRadius: '4px', fontSize: '12px' }} />
+                      <input type="date" value={paymentDate} onChange={e => setPaymentDate(e.target.value)} style={{ flex: 1, background: '#111', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', padding: '8px', borderRadius: '4px', fontSize: '12px' }} />
+                      <select value={paymentType} onChange={e => setPaymentType(e.target.value)} style={{ flex: 1, background: '#111', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', padding: '8px', borderRadius: '4px', fontSize: '12px' }}>
+                        <option value="advance">Advance</option>
+                        <option value="registration">Registration</option>
+                        <option value="installment">Installment</option>
+                      </select>
+                      <button type="button" onClick={addPaymentLog} style={{ background: 'rgba(79, 172, 254, 0.2)', color: '#4facfe', border: 'none', padding: '8px 12px', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}>Add</button>
+                    </div>
+                 </div>
+
                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
                     <button type="button" onClick={() => setCrmModalOpen(false)} className={styles.tabBtn}>Cancel</button>
                     <button type="submit" disabled={updating === editingPlot.id} className={styles.signOutBtn} style={{ background: '#5eba7d', color: '#fff', borderColor: '#5eba7d' }}>
@@ -612,6 +781,7 @@ export default function Dashboard() {
                   <th className={styles.th}>Contact</th>
                   <th className={styles.th}>Project</th>
                   <th className={styles.th}>Site #</th>
+                  <th className={styles.th} style={{ textAlign: "center" }}>Notes</th>
                   <th className={styles.th} style={{ textAlign: "right" }}>Status</th>
                 </tr>
               </thead>
@@ -628,6 +798,14 @@ export default function Dashboard() {
                     </td>
                     <td className={styles.td}>{lead.projects?.name}</td>
                     <td className={styles.td}><span className={styles.plotNumber}>{lead.plots?.plot_number}</span></td>
+                    <td className={styles.td} style={{ textAlign: "center" }}>
+                      <button 
+                        onClick={() => { setEditingLead({...lead}); setLeadNotesModalOpen(true); }}
+                        style={{ background: 'rgba(255,255,255,0.05)', color: lead.notes ? '#fff' : 'rgba(255,255,255,0.4)', border: '1px solid rgba(255,255,255,0.1)', padding: '4px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px' }}
+                      >
+                        {lead.notes ? 'View Notes' : '+ Add Note'}
+                      </button>
+                    </td>
                     <td className={styles.td} style={{ textAlign: "right" }}>
                       <select 
                         value={lead.status}
@@ -644,6 +822,33 @@ export default function Dashboard() {
                 {leads.length === 0 && <tr><td colSpan="6" style={{ textAlign: "center", padding: "40px", color: "rgba(255,255,255,0.3)" }}>No inquiries yet.</td></tr>}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* Lead Notes Modal */}
+        {leadNotesModalOpen && editingLead && (
+          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(5px)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000 }}>
+            <div style={{ background: '#111', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', width: '100%', maxWidth: '500px', padding: '32px' }}>
+               <h2 style={{ margin: '0 0 16px 0', fontSize: '18px', display: 'flex', justifyContent: 'space-between' }}>
+                 <span>Notes for {editingLead.name}</span>
+                 <button onClick={() => setLeadNotesModalOpen(false)} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: '24px' }}>&times;</button>
+               </h2>
+               <form onSubmit={updateLeadNotes}>
+                 <textarea 
+                   rows={6}
+                   value={editingLead.notes || ''} 
+                   onChange={e => setEditingLead({...editingLead, notes: e.target.value})} 
+                   placeholder="Type your internal sales notes here..."
+                   style={{ width: '100%', background: 'rgba(0,0,0,0.5)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', padding: '12px', borderRadius: '8px', marginBottom: '24px', fontSize: '13px', resize: 'none' }}
+                 />
+                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+                    <button type="button" onClick={() => setLeadNotesModalOpen(false)} className={styles.tabBtn}>Cancel</button>
+                    <button type="submit" disabled={updating === editingLead.id} className={styles.signOutBtn} style={{ background: '#4facfe', color: '#fff', borderColor: '#4facfe' }}>
+                      {updating === editingLead.id ? 'Saving...' : 'Save Notes'}
+                    </button>
+                 </div>
+               </form>
+            </div>
           </div>
         )}
 
@@ -771,6 +976,35 @@ export default function Dashboard() {
                   </button>
                 </form>
               </div>
+              
+              <div style={{ gridColumn: '1 / -1', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '12px', padding: '20px' }}>
+                <h3 style={{ fontSize: '16px', marginBottom: '16px', color: '#ff3366' }}>4. Manage Existing Entities (Pause/Resume)</h3>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px' }}>
+                  <div>
+                     <h4 style={{ fontSize: '14px', color: 'rgba(255,255,255,0.7)', marginBottom: '8px' }}>Projects</h4>
+                     {projects.map(p => (
+                       <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                         <span style={{ color: p.is_active ? '#fff' : 'rgba(255,255,255,0.3)' }}>{p.name} {p.is_active ? '' : '(Paused)'}</span>
+                         <button onClick={() => toggleProjectActive(p.id, p.is_active)} disabled={updating === p.id} style={{ background: p.is_active ? 'rgba(255,51,102,0.1)' : 'rgba(94,186,125,0.1)', color: p.is_active ? '#ff3366' : '#5eba7d', border: 'none', borderRadius: '4px', cursor: 'pointer', padding: '4px 8px', fontSize: '11px' }}>
+                           {p.is_active ? 'Pause' : 'Resume'}
+                         </button>
+                       </div>
+                     ))}
+                  </div>
+                  <div>
+                     <h4 style={{ fontSize: '14px', color: 'rgba(255,255,255,0.7)', marginBottom: '8px' }}>Client Accounts</h4>
+                     {profiles.map(p => (
+                       <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                         <span style={{ color: p.is_active ? '#fff' : 'rgba(255,255,255,0.3)' }}>{p.email} {p.is_active ? '' : '(Paused)'}</span>
+                         <button onClick={() => toggleProfileActive(p.id, p.is_active)} disabled={updating === p.id} style={{ background: p.is_active ? 'rgba(255,51,102,0.1)' : 'rgba(94,186,125,0.1)', color: p.is_active ? '#ff3366' : '#5eba7d', border: 'none', borderRadius: '4px', cursor: 'pointer', padding: '4px 8px', fontSize: '11px' }}>
+                           {p.is_active ? 'Pause Access' : 'Resume Access'}
+                         </button>
+                       </div>
+                     ))}
+                  </div>
+                </div>
+              </div>
+
             </div>
           </div>
         )}
