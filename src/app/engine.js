@@ -6796,9 +6796,13 @@ const fetchedPlotIds = {};
 
 if (rawPlots) {
   for (const row of rawPlots) {
-    manualCoordinates[row.plot_number] = typeof row.coordinates === 'string' 
+    const parsedCoords = typeof row.coordinates === 'string' 
       ? JSON.parse(row.coordinates) 
       : row.coordinates;
+      
+    if (parsedCoords && ((Array.isArray(parsedCoords) && parsedCoords.length > 0) || Object.keys(parsedCoords).length > 0)) {
+      manualCoordinates[row.plot_number] = parsedCoords;
+    }
     
     fetchedStatus[row.plot_number] = row.status;
     fetchedCategory[row.plot_number] = row.category;
@@ -7426,8 +7430,8 @@ function createSelectedInfoLabel(p) {
   // Font sizes scale with the SHORT side of the canvas so they always fit
   const shortSide = Math.min(canvasW, canvasH);
   
-  // Massively increased from 0.70 to 0.90 to maximize space for plot numbers
-  const numSize = Math.round(shortSide * 0.90); 
+  // Reduced from 0.90 to 0.55 so the number fits tastefully within the plot borders
+  const numSize = Math.round(shortSide * 0.55); 
   const areaSize = Math.round(shortSide * 0.18);
   const ftSize = Math.round(shortSide * 0.15);
 
@@ -7676,16 +7680,13 @@ function showPopup(p) {
   document.getElementById('popup-badge').classList.toggle('hidden', !p.irregular);
   
   // Show Inquire button ONLY if plot is available
-  // Temporarily disabled until dashboard is built
-  /*
   const btnInquire = document.getElementById('btn-inquire');
   if (p.status === 'available') {
     btnInquire.classList.remove('hidden');
-    btnInquire.onclick = () => openLeadModal(p.id);
+    btnInquire.onclick = () => openLeadModal(p.plot_number);
   } else {
     btnInquire.classList.add('hidden');
   }
-  */
   
   popup.classList.remove('hidden');
 }

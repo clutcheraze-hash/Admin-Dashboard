@@ -141,34 +141,32 @@ export default function Home() {
       {/* Plot Detail Popup (shown on plot click) */}
       <div id="plot-popup" className="hidden">
         <div id="popup-close">&times;</div>
-        <div id="popup-plot-number"></div>
-        <div id="popup-dimensions"></div>
-        <div id="popup-area-sqm"></div>
-        <div id="popup-area-sqft"></div>
-        <div id="popup-badge" className="hidden">Unique Site</div>
-        {/* Inquire button temporarily removed until dashboard is built 
-        <button id="btn-inquire" className="action-btn hidden" style={{ marginTop: '12px', width: '100%', background: '#5eba7d', color: '#fff', border: 'none' }}>
+        <div id="popup-plot-number" style={{ background: 'linear-gradient(135deg, #FFDF73, #D4AF37, #997A15)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', fontSize: '56px', fontWeight: 800, lineHeight: 1, marginBottom: '8px', letterSpacing: '-1px' }}></div>
+        <div id="popup-dimensions" style={{ color: 'rgba(255,255,255,0.7)' }}></div>
+        <div id="popup-area-sqm" style={{ color: '#fff', fontWeight: '500', marginTop: '4px' }}></div>
+        <div id="popup-area-sqft" style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px' }}></div>
+        <div id="popup-badge" className="hidden" style={{ background: 'rgba(212, 175, 55, 0.2)', color: '#D4AF37', padding: '4px 8px', borderRadius: '4px', fontSize: '12px', marginTop: '8px', border: '1px solid rgba(212, 175, 55, 0.5)' }}>Unique Site</div>
+        <button id="btn-inquire" className="action-btn hidden" style={{ marginTop: '16px', width: '100%', background: 'linear-gradient(135deg, #D4AF37, #997A15)', color: '#000', border: 'none', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '1px', padding: '10px', borderRadius: '6px', cursor: 'pointer', boxShadow: '0 4px 15px rgba(212, 175, 55, 0.3)' }}>
           Inquire Now
         </button>
-        */}
       </div>
 
       {/* Lead Capture Modal */}
       <div id="lead-modal" className="modal hidden">
-        <div className="modal-overlay"></div>
-        <div className="modal-content" style={{ maxWidth: '400px', padding: '32px' }}>
-          <button className="modal-close" id="lead-close">&times;</button>
-          <h2 style={{ marginBottom: '8px', fontSize: '22px' }}>Register Interest</h2>
-          <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '14px', marginBottom: '24px' }}>
-            Site <span id="lead-plot-number" style={{ color: '#fff', fontWeight: 'bold' }}></span>
+        <div className="modal-overlay" style={{ backdropFilter: 'blur(8px)', background: 'rgba(0,0,0,0.7)' }}></div>
+        <div className="modal-content" style={{ maxWidth: '420px', padding: '40px', background: 'rgba(10, 10, 10, 0.95)', border: '1px solid rgba(212, 175, 55, 0.3)', borderRadius: '16px', boxShadow: '0 20px 60px rgba(0,0,0,0.8), 0 0 20px rgba(212, 175, 55, 0.1) inset' }}>
+          <button className="modal-close" id="lead-close" style={{ color: 'rgba(212, 175, 55, 0.7)', fontSize: '28px', top: '16px', right: '20px' }}>&times;</button>
+          <h2 style={{ marginBottom: '8px', fontSize: '26px', background: 'linear-gradient(135deg, #FFDF73, #D4AF37, #997A15)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', fontWeight: 800 }}>Inquire About Site</h2>
+          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '15px', marginBottom: '28px', borderBottom: '1px solid rgba(212, 175, 55, 0.15)', paddingBottom: '16px' }}>
+            Request details and pricing for Plot <span id="lead-plot-number" style={{ color: '#FFDF73', fontWeight: 'bold', fontSize: '18px' }}></span>
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <input type="text" id="lead-name" placeholder="Full Name" style={{ background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.1)', padding: '12px', borderRadius: '8px', color: '#fff' }} />
-            <input type="tel" id="lead-phone" placeholder="Phone Number" style={{ background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.1)', padding: '12px', borderRadius: '8px', color: '#fff' }} />
-            <input type="email" id="lead-email" placeholder="Email Address (Optional)" style={{ background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.1)', padding: '12px', borderRadius: '8px', color: '#fff' }} />
-            <button id="lead-submit" style={{ background: '#4facfe', color: '#fff', padding: '14px', borderRadius: '8px', border: 'none', fontWeight: 600, marginTop: '8px', cursor: 'pointer' }}>Submit Inquiry</button>
+            <input type="text" id="lead-name" placeholder="Full Name" style={{ background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(212, 175, 55, 0.2)', padding: '14px', borderRadius: '8px', color: '#fff', fontSize: '15px', outline: 'none' }} onFocus={(e) => e.target.style.borderColor = '#D4AF37'} onBlur={(e) => e.target.style.borderColor = 'rgba(212, 175, 55, 0.2)'} />
+            <input type="tel" id="lead-phone" placeholder="Phone Number" style={{ background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(212, 175, 55, 0.2)', padding: '14px', borderRadius: '8px', color: '#fff', fontSize: '15px', outline: 'none' }} onFocus={(e) => e.target.style.borderColor = '#D4AF37'} onBlur={(e) => e.target.style.borderColor = 'rgba(212, 175, 55, 0.2)'} />
+            <input type="email" id="lead-email" placeholder="Email Address (Optional)" style={{ background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(212, 175, 55, 0.2)', padding: '14px', borderRadius: '8px', color: '#fff', fontSize: '15px', outline: 'none' }} onFocus={(e) => e.target.style.borderColor = '#D4AF37'} onBlur={(e) => e.target.style.borderColor = 'rgba(212, 175, 55, 0.2)'} />
+            <button id="lead-submit" style={{ background: 'linear-gradient(135deg, #D4AF37, #997A15)', color: '#000', padding: '16px', borderRadius: '8px', border: 'none', fontWeight: 700, marginTop: '12px', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '1px', boxShadow: '0 4px 15px rgba(212, 175, 55, 0.3)' }}>Submit Inquiry</button>
           </div>
-          <div id="lead-success" className="hidden" style={{ textAlign: 'center', color: '#5eba7d', marginTop: '16px', fontWeight: 500 }}>
+          <div id="lead-success" className="hidden" style={{ textAlign: 'center', color: '#D4AF37', marginTop: '16px', fontWeight: 500 }}>
             Inquiry sent successfully! We will contact you soon.
           </div>
         </div>

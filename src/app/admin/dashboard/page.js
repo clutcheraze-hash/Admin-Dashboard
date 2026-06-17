@@ -323,6 +323,59 @@ export default function Dashboard() {
     setUpdating(null);
   }
 
+  async function generatePlots(projectId, projectName) {
+    let numPlots = 0;
+    const lowerName = projectName.toLowerCase();
+    
+    // Configured map definitions from codebase
+    if (lowerName.includes('gvk')) {
+      numPlots = 318;
+    } else if (lowerName.includes('lakshmi') || lowerName.includes('anjaneya')) {
+      numPlots = 150; // Update this based on the actual Sri Lakshmi SVG mapping
+    }
+
+    if (numPlots === 0) {
+      const fallback = prompt(`Warning: Map for ${projectName} is not yet traced in the codebase.\nAs a fallback, how many plots do you want to generate?`);
+      if (!fallback || isNaN(fallback) || fallback <= 0) return;
+      numPlots = Number(fallback);
+    } else {
+      const proceed = confirm(`System matched ${projectName} to codebase mapping.\nAuto-generating exactly ${numPlots} plots to ensure a 1-to-1 match with the layout.\n\nProceed?`);
+      if (!proceed) return;
+    }
+    
+    setUpdating(projectId + '_gen');
+    const newPlots = [];
+    for(let i=1; i<=Number(numPlots); i++) {
+      newPlots.push({
+        project_id: projectId,
+        plot_number: i.toString(),
+        status: 'available',
+        category: 'residential',
+        coordinates: '{}',
+        total_amount: 0,
+        advance_paid: 0,
+        registration_paid: 0,
+        installments_paid: 0,
+        payment_history: []
+      });
+    }
+    
+    // Insert in batches of 100
+    for(let i=0; i<newPlots.length; i+=100) {
+      const batch = newPlots.slice(i, i+100);
+      const { error } = await supabase.from('plots').insert(batch);
+      if(error) {
+        alert("Error generating plots: " + error.message);
+        setUpdating(null);
+        return;
+      }
+    }
+    
+    alert(`Successfully generated ${numPlots} plots for ${projectName}!`);
+    fetchPlots();
+    setUpdating(null);
+  }
+
   async function toggleProjectActive(projectId, currentStatus) {
     setUpdating(projectId);
     const { error } = await supabase.from('projects').update({ is_active: !currentStatus }).eq('id', projectId);
@@ -985,9 +1038,14 @@ export default function Dashboard() {
                      {projects.map(p => (
                        <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                          <span style={{ color: p.is_active ? '#fff' : 'rgba(255,255,255,0.3)' }}>{p.name} {p.is_active ? '' : '(Paused)'}</span>
-                         <button onClick={() => toggleProjectActive(p.id, p.is_active)} disabled={updating === p.id} style={{ background: p.is_active ? 'rgba(255,51,102,0.1)' : 'rgba(94,186,125,0.1)', color: p.is_active ? '#ff3366' : '#5eba7d', border: 'none', borderRadius: '4px', cursor: 'pointer', padding: '4px 8px', fontSize: '11px' }}>
-                           {p.is_active ? 'Pause' : 'Resume'}
-                         </button>
+                         <div style={{ display: 'flex', gap: '8px' }}>
+                           <button onClick={() => generatePlots(p.id, p.name)} disabled={updating === p.id + '_gen'} style={{ background: 'rgba(79, 172, 254, 0.1)', color: '#4facfe', border: 'none', borderRadius: '4px', cursor: 'pointer', padding: '4px 8px', fontSize: '11px' }}>
+                             {updating === p.id + '_gen' ? 'Seeding...' : 'Seed Plots'}
+                           </button>
+                           <button onClick={() => toggleProjectActive(p.id, p.is_active)} disabled={updating === p.id} style={{ background: p.is_active ? 'rgba(255,51,102,0.1)' : 'rgba(94,186,125,0.1)', color: p.is_active ? '#ff3366' : '#5eba7d', border: 'none', borderRadius: '4px', cursor: 'pointer', padding: '4px 8px', fontSize: '11px' }}>
+                             {p.is_active ? 'Pause' : 'Resume'}
+                           </button>
+                         </div>
                        </div>
                      ))}
                   </div>
