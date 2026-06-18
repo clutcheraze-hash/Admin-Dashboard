@@ -7683,7 +7683,7 @@ function showPopup(p) {
   const btnInquire = document.getElementById('btn-inquire');
   if (p.status === 'available') {
     btnInquire.classList.remove('hidden');
-    btnInquire.onclick = () => openLeadModal(p.plot_number);
+    btnInquire.onclick = () => openLeadModal(p.id);
   } else {
     btnInquire.classList.add('hidden');
   }
@@ -7714,7 +7714,36 @@ function openLeadModal(plotNumber) {
     btn.textContent = "Sending...";
     
     // Find the actual UUID for this plot
-    const plotId = window.PLOT_IDS[plotNumber];
+    
+    // Normalize plot number to match database (e.g., "057" -> "57")
+    // If it's a pure number, we parse it and convert it back to string.
+    const isPureNumber = /^0\d+$/.test(plotNumber) || /^\d+$/.test(plotNumber);
+    const normalizedPlotNumber = isPureNumber ? String(parseInt(plotNumber, 10)) : plotNumber;
+    
+    let plotId = window.PLOT_IDS ? window.PLOT_IDS[normalizedPlotNumber] : null;
+    
+    // Fallback if cache missed
+    if (!plotId) {
+      console.log("Plot ID missing from cache, fetching directly...", normalizedPlotNumber);
+      const { data: fallbackPlot } = await supabase
+        .from('plots')
+        .select('id')
+        .eq('project_id', window.CURRENT_PROJECT_ID)
+        .eq('plot_number', normalizedPlotNumber)
+        .single();
+      
+      if (fallbackPlot) {
+        plotId = fallbackPlot.id;
+        if (window.PLOT_IDS) window.PLOT_IDS[normalizedPlotNumber] = plotId;
+      }
+    }
+    
+    if (!plotId) {
+      alert("Error: Plot ID could not be resolved for plot: " + JSON.stringify(plotNumber) + ". Please refresh the page and try again.");
+      btn.disabled = false;
+      btn.textContent = originalText;
+      return;
+    }
     
     // Submit to Supabase
     const { error } = await supabase.from('leads').insert({

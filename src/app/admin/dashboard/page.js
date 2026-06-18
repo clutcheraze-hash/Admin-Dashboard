@@ -139,12 +139,16 @@ export default function Dashboard() {
   const router = useRouter();
 
   const [role, setRole] = useState(null);
+  const [currentUser, setCurrentUser] = useState(null);
   const [profiles, setProfiles] = useState([]);
   
   const [newProjectName, setNewProjectName] = useState("");
   const [newClientEmail, setNewClientEmail] = useState("");
   const [newClientPassword, setNewClientPassword] = useState("");
   const [assignProjectId, setAssignProjectId] = useState("");
+  
+  const [isAddLeadModalOpen, setIsAddLeadModalOpen] = useState(false);
+  const [newLeadData, setNewLeadData] = useState({ name: "", phone: "", email: "", project_id: "", plot_number: "" });
   const [assignClientId, setAssignClientId] = useState("");
   
   // CRM Modal State
@@ -169,17 +173,43 @@ export default function Dashboard() {
 
   useEffect(() => {
     checkUser();
-    fetchProjects();
-    fetchPlots();
-    fetchLeads();
   }, []);
 
-  async function fetchProjects() {
-    const { data } = await supabase.from('projects').select('*');
+  async function checkUser() {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      router.push("/admin");
+      return;
+    }
+    
+    setCurrentUser(session.user);
+    
+    const { data: profile } = await supabase.from('profiles').select('role, email').eq('id', session.user.id).single();
+    let currentRole = profile ? profile.role : 'client_admin';
+    if (profile) setRole(profile.role);
+    
+    if (currentRole === 'super_admin') {
+      const { data: allProfiles } = await supabase.from('profiles').select('*').eq('role', 'client_admin');
+      if (allProfiles) setProfiles(allProfiles);
+    }
+    
+    fetchProjects(session.user.id, currentRole);
+  }
+
+  async function fetchProjects(userId, userRole) {
+    let query = supabase.from('projects').select('*');
+    if (userRole === 'client_admin') {
+      query = query.eq('owner_id', userId);
+    }
+    const { data } = await query;
     if (data && data.length > 0) {
       setProjects(data);
-      // Let's just set the first project as selected by default for overview
       setSelectedProject(data[0].id);
+      const projectIds = data.map(p => p.id);
+      fetchPlots(projectIds);
+      fetchLeads(projectIds);
+    } else {
+      setLoading(false);
     }
   }
 
@@ -244,24 +274,20 @@ export default function Dashboard() {
     else alert("Error deleting image");
   }
 
-  async function checkUser() {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      router.push("/admin");
-      return;
-    }
-    const { data: profile } = await supabase.from('profiles').select('role, email').eq('id', session.user.id).single();
-    if (profile) setRole(profile.role);
-    
-    if (profile?.role === 'super_admin') {
-      const { data: allProfiles } = await supabase.from('profiles').select('*').eq('role', 'client_admin');
-      if (allProfiles) setProfiles(allProfiles);
-    }
-  }
+  // checkUser moved above
 
-  async function fetchPlots() {
+  async function fetchPlots(projectIds = null) {
     setLoading(true);
-    const { data, error } = await supabase.from("plots").select("*, projects(name)");
+    let query = supabase.from("plots").select("*, projects(name)");
+    const idsToUse = projectIds || projects.map(p => p.id);
+    if (idsToUse && idsToUse.length > 0) {
+      query = query.in('project_id', idsToUse);
+    } else if (idsToUse && idsToUse.length === 0 && role === 'client_admin') {
+       setPlots([]);
+       setLoading(false);
+       return;
+    }
+    const { data, error } = await query;
     
     if (data) {
       const sorted = data.sort((a, b) => {
@@ -275,11 +301,16 @@ export default function Dashboard() {
     setLoading(false);
   }
 
-  async function fetchLeads() {
-    const { data } = await supabase
-      .from("leads")
-      .select("*, plots(plot_number), projects(name)")
-      .order("created_at", { ascending: false });
+  async function fetchLeads(projectIds = null) {
+    let query = supabase.from("leads").select("*, plots(plot_number), projects(name)");
+    const idsToUse = projectIds || projects.map(p => p.id);
+    if (idsToUse && idsToUse.length > 0) {
+      query = query.in('project_id', idsToUse);
+    } else if (idsToUse && idsToUse.length === 0 && role === 'client_admin') {
+       setLeads([]);
+       return;
+    }
+    const { data } = await query.order("created_at", { ascending: false });
     if (data) setLeads(data);
   }
 
@@ -319,6 +350,58 @@ export default function Dashboard() {
       setLeadNotesModalOpen(false);
     } else {
       alert("Error saving notes: " + error.message);
+    }
+    setUpdating(null);
+  }
+
+  async function handleAddLeadSubmit(e) {
+    e.preventDefault();
+    if (!newLeadData.name || !newLeadData.phone) return alert("Name and Phone are required.");
+    
+    setUpdating("add-lead");
+    
+    let plotId = null;
+    let finalProjectId = newLeadData.project_id || (selectedProject !== 'all' ? selectedProject : projects[0]?.id);
+    
+    if (!finalProjectId) {
+      alert("Please select a project.");
+      setUpdating(null);
+      return;
+    }
+
+    if (newLeadData.plot_number) {
+      const isPureNumber = /^0\d+$/.test(newLeadData.plot_number) || /^\d+$/.test(newLeadData.plot_number);
+      const normalizedPlotNumber = isPureNumber ? String(parseInt(newLeadData.plot_number, 10)) : newLeadData.plot_number;
+
+      const { data: fallbackPlot } = await supabase
+        .from('plots')
+        .select('id')
+        .eq('project_id', finalProjectId)
+        .eq('plot_number', normalizedPlotNumber)
+        .single();
+      
+      if (fallbackPlot) {
+        plotId = fallbackPlot.id;
+      } else {
+        alert(`Warning: Plot number "${newLeadData.plot_number}" could not be found in this project. The lead will be saved without a specific site mapped.`);
+      }
+    }
+    
+    const { error } = await supabase.from('leads').insert({
+      project_id: finalProjectId,
+      plot_id: plotId,
+      name: newLeadData.name,
+      phone: newLeadData.phone,
+      email: newLeadData.email,
+      status: "new"
+    });
+    
+    if (error) {
+      alert("Error adding lead: " + error.message);
+    } else {
+      fetchLeads();
+      setIsAddLeadModalOpen(false);
+      setNewLeadData({ name: "", phone: "", email: "", project_id: "", plot_number: "" });
     }
     setUpdating(null);
   }
@@ -826,6 +909,14 @@ export default function Dashboard() {
 
         {activeTab === "leads" && (
           <div className={styles.gridContainer}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '16px' }}>
+              <button 
+                onClick={() => setIsAddLeadModalOpen(true)}
+                style={{ background: 'linear-gradient(135deg, #4facfe, #00f2fe)', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontSize: '13px', boxShadow: '0 4px 10px rgba(79, 172, 254, 0.3)' }}
+              >
+                + Add New Lead
+              </button>
+            </div>
             <table className={styles.table}>
               <thead>
                 <tr>
@@ -1068,6 +1159,47 @@ export default function Dashboard() {
         )}
 
       </div>
+      {/* Add Lead Modal */}
+      {isAddLeadModalOpen && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modalContent} style={{ maxWidth: '400px' }}>
+            <h3 style={{ marginBottom: '16px', fontSize: '18px', fontWeight: '600' }}>Add New Lead</h3>
+            <form onSubmit={handleAddLeadSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div>
+                <label style={{ fontSize: '12px', color: 'rgba(255,255,255,0.7)', marginBottom: '4px', display: 'block' }}>Name *</label>
+                <input type="text" required value={newLeadData.name} onChange={e => setNewLeadData({...newLeadData, name: e.target.value})} style={{ width: '100%', background: '#111', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', padding: '10px', borderRadius: '4px', fontSize: '14px' }} placeholder="Client Name" />
+              </div>
+              <div>
+                <label style={{ fontSize: '12px', color: 'rgba(255,255,255,0.7)', marginBottom: '4px', display: 'block' }}>Phone *</label>
+                <input type="tel" required value={newLeadData.phone} onChange={e => setNewLeadData({...newLeadData, phone: e.target.value})} style={{ width: '100%', background: '#111', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', padding: '10px', borderRadius: '4px', fontSize: '14px' }} placeholder="Phone Number" />
+              </div>
+              <div>
+                <label style={{ fontSize: '12px', color: 'rgba(255,255,255,0.7)', marginBottom: '4px', display: 'block' }}>Email</label>
+                <input type="email" value={newLeadData.email} onChange={e => setNewLeadData({...newLeadData, email: e.target.value})} style={{ width: '100%', background: '#111', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', padding: '10px', borderRadius: '4px', fontSize: '14px' }} placeholder="Email Address (Optional)" />
+              </div>
+              <div>
+                <label style={{ fontSize: '12px', color: 'rgba(255,255,255,0.7)', marginBottom: '4px', display: 'block' }}>Project</label>
+                <select value={newLeadData.project_id || (selectedProject !== 'all' ? selectedProject : (projects[0]?.id || ""))} onChange={e => setNewLeadData({...newLeadData, project_id: e.target.value})} style={{ width: '100%', background: '#111', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', padding: '10px', borderRadius: '4px', fontSize: '14px' }}>
+                  {projects.map(p => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: '12px', color: 'rgba(255,255,255,0.7)', marginBottom: '4px', display: 'block' }}>Site / Plot Number (Optional)</label>
+                <input type="text" value={newLeadData.plot_number} onChange={e => setNewLeadData({...newLeadData, plot_number: e.target.value})} style={{ width: '100%', background: '#111', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', padding: '10px', borderRadius: '4px', fontSize: '14px' }} placeholder="e.g. 58" />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '8px' }}>
+                <button type="button" onClick={() => setIsAddLeadModalOpen(false)} className={styles.tabBtn}>Cancel</button>
+                <button type="submit" disabled={updating === "add-lead"} className={styles.signOutBtn} style={{ background: 'linear-gradient(135deg, #4facfe, #00f2fe)', color: '#000', borderColor: 'transparent', fontWeight: 'bold' }}>
+                  {updating === "add-lead" ? 'Adding...' : 'Add Lead'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

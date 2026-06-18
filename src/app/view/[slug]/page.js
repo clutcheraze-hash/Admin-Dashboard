@@ -66,7 +66,7 @@ export default function Home() {
       leafletScript.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
       leafletScript.onload = () => {
         // Once Leaflet is loaded, we dynamically import the 3D Engine
-        import("../../engine.js").then((engine) => {
+        import("../../engineFinal.js").then((engine) => {
           console.log("3D Engine Initialized");
         }).catch((err) => {
           console.error("Error loading 3D Engine:", err);
